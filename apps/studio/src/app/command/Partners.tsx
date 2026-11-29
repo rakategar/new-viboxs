@@ -106,19 +106,32 @@ function CompanyDialog({ c, onClose, onDone }: { c: Company; onClose: () => void
 }
 
 /** Public trust gate (PRD §11): tayang hanya PUBLIC_APPROVED; nominal dihitung dari payable lunas + consent. */
+const KIND_LABEL: Record<Showcase['kind'], string> = { ranger: 'Ranger', opc: 'OPC', company: 'Perusahaan' };
+
 export function ShowcaseReview() {
   const toast = useToast();
   const [sel, setSel] = useState<Showcase | null>(null);
   const s = useLoad(async () => must(sb.from('st_showcase').select('*').order('updated_at', { ascending: false })) as Promise<Showcase[]>);
   return (
     <div className="st-page-in">
-      <PageHead eyebrow="Public Trust Gate" title="Showcase Ranger & OPC" desc="Maksimal 5 per jenis tampil di EDU. Tanpa profil yang disetujui, section disembunyikan — tidak ada kartu contoh." />
-      <Loaded state={s} empty={(d) => (d.length ? null : <Empty title="Belum ada pengajuan" icon={I.star}>Ranger dan OPC Founder mengajukan profilnya sendiri (dengan consent) dari menu Showcase.</Empty>)}>
-        {(d) => <ul className="st-list">{d.map((x) => <li key={x.id}><span><b>{x.display_name} · {x.kind === 'ranger' ? 'Ranger' : 'OPC'}</b><small>{x.specialization}{x.review_due ? ` · review ulang ${fmtDate(x.review_due, false)}` : ''}</small></span><StatusBadge map={SHOWCASE_STATUS} value={x.status} /><Btn size="sm" onClick={() => setSel(x)}>Periksa</Btn></li>)}</ul>}
+      <PageHead eyebrow="Public Trust Gate" title="Showcase & Company Directory" desc="Ranger/OPC maks. 5 per jenis, perusahaan maks. 12 di home EDU. Tanpa profil yang disetujui, section disembunyikan — tidak ada kartu contoh, tidak ada badge “Official Partner”." />
+      <Loaded state={s} empty={(d) => (d.length ? null : <Empty title="Belum ada pengajuan" icon={I.star}>Ranger/OPC mengajukan dari menu Showcase; perusahaan terverifikasi mengajukan logo dari Company Workspace.</Empty>)}>
+        {(d) => <ul className="st-list">{d.map((x) => <li key={x.id}><span><b>{x.display_name} · {KIND_LABEL[x.kind]}</b><small>{x.specialization}{x.review_due ? ` · review ulang ${fmtDate(x.review_due, false)}` : ''}</small></span><StatusBadge map={SHOWCASE_STATUS} value={x.status} /><Btn size="sm" onClick={() => setSel(x)}>Periksa</Btn></li>)}</ul>}
       </Loaded>
       {sel && <ShowcaseDialog x={sel} onClose={() => setSel(null)} onDone={(m) => { toast(m); setSel(null); s.reload(); }} />}
     </div>
   );
+}
+
+/** V4-CS-001/003: salin logo perusahaan dari bucket privat st-company ke edu-media/companies/<id>/ lalu setujui. Server menolak bila salinan tidak ada. */
+async function approveCompany(x: Showcase, c: Company, note: string) {
+  if (!c.logo_path) throw new Error('Perusahaan belum mengunggah logo.');
+  const { data: blob, error: e1 } = await sb.storage.from('st-company').download(c.logo_path);
+  if (e1 || !blob) throw new Error(`Logo tidak terbaca: ${e1?.message ?? 'kosong'}`);
+  const pub = `companies/${x.company_id}/${Date.now()}-${c.logo_path.split('/').pop()}`;
+  const { error: e2 } = await sb.storage.from('edu-media').upload(pub, blob, { contentType: blob.type || 'image/png', upsert: false });
+  if (e2) throw new Error(`Logo belum tersalin ke media publik: ${e2.message}`);
+  return rpc('st_showcase_decide', { p_id: x.id, p_approve: true, p_note: note });
 }
 
 function ShowcaseDialog({ x, onClose, onDone }: { x: Showcase; onClose: () => void; onDone: (m: string) => void }) {
@@ -126,14 +139,46 @@ function ShowcaseDialog({ x, onClose, onDone }: { x: Showcase; onClose: () => vo
   const [note, setNote] = useState('');
   const [from, setFrom] = useState(x.income_from ?? '');
   const [to, setTo] = useState(x.income_to ?? '');
+  const [ed, setEd] = useState({ specialization: x.specialization, summary: x.summary, website: x.website ?? '', display_order: String(x.display_order ?? 100) });
   const { busy, run } = useAction();
+  const isCo = x.kind === 'company';
+  const co = useLoad(async () => (isCo && x.company_id ? (must(sb.from('st_companies').select('*').eq('id', x.company_id).maybeSingle()) as Promise<Company | null>) : null));
+  const logo = useLoad(async () => {
+    if (!isCo) return null;
+    if (x.status === 'PUBLIC_APPROVED' && x.logo_path) return sb.storage.from('edu-media').getPublicUrl(x.logo_path).data.publicUrl;
+    const path = co.data?.logo_path;
+    return path ? (await sb.storage.from('st-company').createSignedUrl(path, 600)).data?.signedUrl ?? null : null;
+  }, [co.data?.logo_path]);
+  const c = co.data;
+  const saveMeta = () => run('meta', async () => must(sb.from('st_showcase').update({ specialization: ed.specialization.trim() || 'Perusahaan', summary: ed.summary.trim(),
+    website: ed.website.trim() || null, display_order: Number(ed.display_order) || 100 }).eq('id', x.id)), () => toast('Tampilan profil disimpan. Website non-https otomatis dibuang.'), (e) => toast(e, 'err'));
   return (
     <Dialog open onClose={onClose} title={x.display_name} wide>
       <div className="st-stack">
-        <KV rows={[['Jenis', x.kind], ['Spesialisasi', x.specialization], ['Status produk', x.product_status ?? '—'], ['Consent publikasi', x.consent_at ? `${fmtDate(x.consent_at)} · ${x.consent_version}` : 'Belum'],
-          ['Consent nominal', x.income_consent ? 'Ya' : 'Tidak'], ['Nominal terverifikasi', x.income_amount != null ? `${rupiah(x.income_amount)} (${x.income_from} – ${x.income_to})` : '—']]} />
-        {x.summary && <p>{x.summary}</p>}
-        <ul className="st-list">{x.evidence.map((e) => <li key={e.url}><span><b>{e.label || 'Bukti'}</b><small>{e.url}</small></span><a href={e.url} target="_blank" rel="noopener noreferrer" className="st-btn st-btn--ghost st-btn--sm">Buka<I.ext size={14} /></a></li>)}</ul>
+        {isCo ? (
+          <>
+            {logo.data && <img src={logo.data} alt={`Logo ${x.display_name}`} style={{ maxHeight: 96, maxWidth: 240, objectFit: 'contain', alignSelf: 'flex-start', background: '#fff', borderRadius: 8, padding: 8 }} />}
+            <KV rows={[['Status perusahaan', c ? <StatusBadge map={COMPANY_STATUS} value={c.status} /> : '…'], ['Hak penggunaan logo', c?.logo_rights ? 'Dinyatakan perusahaan' : 'Belum'],
+              ['Persetujuan brand', x.brand_consent_at ? `${fmtDate(x.brand_consent_at)} · berlaku s.d. ${x.consent_expiry ? fmtDate(x.consent_expiry, false) : '—'}` : 'Belum / ditarik'], ['Industri', x.industry ?? '—']]} />
+            <p className="st-small st-muted">Tayang di EDU tidak mengubah status verifikasi atau akses hiring. Logo ditampilkan tanpa label “Official Partner”.</p>
+            {x.status !== 'PUBLIC_APPROVED' && (
+              <div className="st-form">
+                <Text label="Subjudul (bidang)" value={ed.specialization} onChange={(v) => setEd({ ...ed, specialization: v })} />
+                <Text label="Website (https saja)" value={ed.website} onChange={(v) => setEd({ ...ed, website: v })} placeholder="https://" />
+                <Text label="Urutan tampil" type="number" value={ed.display_order} onChange={(v) => setEd({ ...ed, display_order: v })} hint="Angka kecil tampil lebih dulu." />
+                <Area label="Deskripsi singkat (opsional)" value={ed.summary} onChange={(v) => setEd({ ...ed, summary: v })} rows={2} wide />
+                <div className="st-form__act"><Btn busy={busy === 'meta'} onClick={saveMeta}>Simpan tampilan</Btn></div>
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            <KV rows={[['Jenis', KIND_LABEL[x.kind]], ['Spesialisasi', x.specialization], ['Status produk', x.product_status ?? '—'], ['Consent publikasi', x.consent_at ? `${fmtDate(x.consent_at)} · ${x.consent_version}` : 'Belum'],
+              ['Consent nominal', x.income_consent ? 'Ya' : 'Tidak'], ['Nominal terverifikasi', x.income_amount != null ? `${rupiah(x.income_amount)} (${x.income_from} – ${x.income_to})` : '—']]} />
+            {x.summary && <p>{x.summary}</p>}
+            <ul className="st-list">{x.evidence.map((e) => <li key={e.url}><span><b>{e.label || 'Bukti'}</b><small>{e.url}</small></span><a href={e.url} target="_blank" rel="noopener noreferrer" className="st-btn st-btn--ghost st-btn--sm">Buka<I.ext size={14} /></a></li>)}</ul>
+          </>
+        )}
         {x.kind === 'ranger' && x.income_consent && (
           <div className="st-form">
             <Text label="Periode dari" type="date" value={from} onChange={setFrom} />
@@ -142,10 +187,18 @@ function ShowcaseDialog({ x, onClose, onDone }: { x: Showcase; onClose: () => vo
           </div>
         )}
         {x.status === 'SUBMITTED' && <>
-          <Area label="Hasil verifikasi identitas & bukti" value={note} onChange={setNote} rows={2} />
+          <Area label={isCo ? 'Hasil pemeriksaan logo, nama & hak merek' : 'Hasil verifikasi identitas & bukti'} value={note} onChange={setNote} rows={2} />
           <div className="st-dlg__foot">
             <Btn kind="danger" busy={busy === 'n'} onClick={() => run('n', () => rpc('st_showcase_decide', { p_id: x.id, p_approve: false, p_note: note }), () => onDone('Tidak disetujui.'), (e) => toast(e, 'err'))}>Tolak</Btn>
-            <Btn kind="primary" busy={busy === 'y'} onClick={() => run('y', () => rpc('st_showcase_decide', { p_id: x.id, p_approve: true, p_note: note }), () => onDone('Profil tayang di EDU (review ulang 180 hari).'), (e) => toast(e, 'err'))}>Setujui publikasi</Btn>
+            <Btn kind="primary" busy={busy === 'y'} disabled={isCo && !c}
+              onClick={() => run('y', () => (isCo ? approveCompany(x, c!, note) : rpc('st_showcase_decide', { p_id: x.id, p_approve: true, p_note: note })),
+                () => onDone(isCo ? 'Logo perusahaan tayang di home EDU.' : 'Profil tayang di EDU (review ulang 180 hari).'), (e) => toast(e, 'err'))}>Setujui publikasi</Btn>
+          </div>
+        </>}
+        {x.status === 'PUBLIC_APPROVED' && <>
+          <Area label="Alasan menurunkan dari EDU" value={note} onChange={setNote} rows={2} />
+          <div className="st-dlg__foot">
+            <Btn kind="danger" busy={busy === 'u'} onClick={() => run('u', () => rpc('st_showcase_unpublish', { p_id: x.id, p_note: note }), () => onDone('Diturunkan dari home EDU.'), (e) => toast(e, 'err'))}>Turunkan dari EDU</Btn>
           </div>
         </>}
       </div>

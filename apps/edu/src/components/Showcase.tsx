@@ -3,8 +3,9 @@ import { publicRpc } from '@viboxs/shared/backend';
 import { rupiah } from '../lib/data';
 
 interface Item {
-  kind: 'ranger' | 'opc'; display_name: string; specialization: string; summary: string; evidence: { label: string; url: string }[];
+  kind: 'ranger' | 'opc' | 'company'; display_name: string; specialization: string; summary: string; evidence: { label: string; url: string }[];
   image_url: string | null; link: string | null; product_status: string | null; income_amount: number | null; income_period: string | null; edu_graduate: boolean;
+  logo_url: string | null; industry: string | null; website: string | null;
 }
 
 /**
@@ -18,10 +19,12 @@ export default function Showcase() {
     publicRpc<Item[]>('edu_showcase', {}, ac.signal).then((x) => setItems(Array.isArray(x) ? x : [])).catch(() => {});
     return () => ac.abort();
   }, []);
-  if (!items.length) return null;
   const group = (k: Item['kind']) => items.filter((x) => x.kind === k);
+  const people = items.filter((x) => x.kind !== 'company');
+  const companies = group('company').filter((x) => x.logo_url);
   return (
-    <section className="section section--line" aria-labelledby="sc-h">
+    <>
+      {people.length > 0 && <section className="section section--line" aria-labelledby="sc-h">
       <div className="container stack-32">
         <div className="stack-8">
           <span className="eyebrow">Bukti, bukan janji</span>
@@ -49,6 +52,36 @@ export default function Showcase() {
             </div>
           </div>
         ))}
+      </div>
+    </section>}
+      {companies.length > 0 && <CompanyDirectory items={companies} />}
+    </>
+  );
+}
+
+/**
+ * v4 WP05 Company Showcase (V4-CS-001/004): logo perusahaan terverifikasi yang menyetujui penayangan.
+ * Tanpa badge "Official Partner", tanpa tombol hire; link website hanya https (disaring server).
+ */
+function CompanyDirectory({ items }: { items: Item[] }) {
+  return (
+    <section className="section section--line" aria-labelledby="co-h">
+      <div className="container stack-32">
+        <div className="stack-8">
+          <span className="eyebrow">Perusahaan</span>
+          <h2 id="co-h" className="h2">Perusahaan di ekosistem VIBOXS</h2>
+          <p className="body muted maxw-460">Ditampilkan atas persetujuan masing-masing perusahaan setelah verifikasi. Bukan endorsement dan bukan jaminan perekrutan.</p>
+        </div>
+        <ul className="cdir-grid">
+          {items.map((x) => {
+            const body = (<><img src={x.logo_url!} alt={`Logo ${x.display_name}`} className="cdir-card__logo" loading="lazy" /><span className="small strong">{x.display_name}</span>{x.industry && <span className="xs-13 muted">{x.industry}</span>}</>);
+            return (
+              <li key={x.display_name} className="cdir-card">
+                {x.website ? <a href={x.website} target="_blank" rel="noopener noreferrer nofollow" className="cdir-card__in">{body}</a> : <div className="cdir-card__in">{body}</div>}
+              </li>
+            );
+          })}
+        </ul>
       </div>
     </section>
   );

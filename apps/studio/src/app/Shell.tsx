@@ -13,7 +13,7 @@ const NAV: Record<Role, NavItem[]> = {
     { to: '/workspace', label: 'Control Center', icon: I.grid, end: true },
     { to: '/command/applications', label: 'Aplikasi', icon: I.inbox },
     { to: '/command/people', label: 'Orang & undangan', icon: I.key },
-    { to: '/command/leads', label: 'Lead Services', icon: I.lead },
+    { to: '/command/leads', label: 'Lead Services & In-house', icon: I.lead },
     { to: '/command/missions', label: 'Missions', icon: I.target },
     { to: '/command/edu-review', label: 'Review EDU', icon: I.book },
     { to: '/command/edu-orders', label: 'Order EDU', icon: I.file },
@@ -59,6 +59,7 @@ const NAV: Record<Role, NavItem[]> = {
     { to: '/company/talent', label: 'Cari kandidat', icon: I.search },
     { to: '/company/pipeline', label: 'Pipeline hiring', icon: I.users },
     { to: '/company/services', label: 'Ajukan proyek', icon: I.lead },
+    { to: '/company/training', label: 'In-house Training · Segera', icon: I.book },
   ],
   opc_founder: [], business_partner: [], collaborator: [],
 };

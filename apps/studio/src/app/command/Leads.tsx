@@ -6,6 +6,10 @@ import { LEAD_STATUS, ago, fmtDate } from '../../lib/labels';
 import { sb, must, type Lead } from '../../lib/sb';
 import { Area, Btn, Dialog, Empty, I, KV, Loaded, PageHead, Select, StatusBadge, Tabs, Text, useToast } from '../../ui/kit';
 
+const SRC: Record<string, (l: Lead) => string> = {
+  services: (l) => `Services · ${l.source_ref}`, company: () => 'Company Workspace · brief Services', inhouse_training: () => 'In-house Training · minat',
+};
+
 /** CMD-02: Services lead inbox. Lead tidak pernah otomatis menjadi mission (T-019). */
 export default function Leads() {
   const toast = useToast();
@@ -29,7 +33,7 @@ export default function Leads() {
                 <span className="row-between"><span className="st-mono">{l.ref}</span><StatusBadge map={LEAD_STATUS} value={l.status} /></span>
                 <b>{l.name || 'Tanpa nama'}{l.company ? ` · ${l.company}` : ''}</b>
                 <span className="st-muted st-small st-clamp">{l.summary || (l.payload?.hasil as string) || '—'}</span>
-                <span className="st-small st-muted">{l.source === 'services' ? `Services · ${l.source_ref}` : 'Input manual'} · {ago(l.created_at)}</span>
+                <span className="st-small st-muted">{SRC[l.source]?.(l) ?? 'Input manual'} · {ago(l.created_at)}</span>
               </button>
             ))}
           </div>
@@ -59,7 +63,7 @@ function LeadDialog({ lead, onClose, onDone }: { lead: Lead; onClose: () => void
     <Dialog open onClose={onClose} title={`Lead ${lead.ref}`} wide>
       <div className="st-stack">
         <div className="st-alert st-alert--warn"><I.lock size={16} /><span>Data kontak klien hanya untuk Commander. Jangan disalin ke brief Ranger.</span></div>
-        <KV rows={[['Nama', lead.name], ['Kontak', lead.contact], ['Organisasi', lead.company], ['Sumber', lead.source === 'services' ? `service.viboxs.com · ${lead.source_ref}` : 'Input manual'], ['Masuk', fmtDate(lead.created_at)]]} />
+        <KV rows={[['Nama', lead.name], ['Kontak', lead.contact], ['Organisasi', lead.company], ['Sumber', SRC[lead.source]?.(lead) ?? 'Input manual'], ['Masuk', fmtDate(lead.created_at)]]} />
         {payload.length > 0 && <details className="st-details"><summary>Isi form asli</summary><KV rows={payload.map(([k, v]) => [k, typeof v === 'object' ? JSON.stringify(v) : String(v)])} /></details>}
         <div className="st-form">
           <Select label="Status prospek" value={status} onChange={setStatus} options={Object.entries(LEAD_STATUS).map(([k, [l]]) => [k, l])} />
@@ -67,9 +71,9 @@ function LeadDialog({ lead, onClose, onDone }: { lead: Lead; onClose: () => void
         </div>
         <div className="st-dlg__foot">
           <Btn onClick={save} busy={busy === 'save'}>Simpan catatan</Btn>
-          {lead.status !== 'converted' && <Btn kind="primary" onClick={toMission} busy={busy === 'mission'}><I.target size={16} />Buat mission dari lead</Btn>}
+          {lead.status !== 'converted' && lead.source !== 'inhouse_training' && <Btn kind="primary" onClick={toMission} busy={busy === 'mission'}><I.target size={16} />Buat mission dari lead</Btn>}
         </div>
-        <p className="st-hint">Konversi hanya dilakukan setelah proposal/SOW dengan klien disepakati (PRD §05.3).</p>
+        <p className="st-hint">{lead.source === 'inhouse_training' ? 'Minat In-house Training (Coming Soon): bukan booking. Tidak dijadikan mission dan tidak memakai skema fee EDU — butuh perjanjian training perusahaan terpisah.' : 'Konversi hanya dilakukan setelah proposal/SOW dengan klien disepakati (PRD §05.3).'}</p>
       </div>
     </Dialog>
   );

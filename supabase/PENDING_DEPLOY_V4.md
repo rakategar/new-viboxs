@@ -11,6 +11,11 @@ WP05 part = rebrand without pink + Points removed. Company Showcase has not been
 > - Tes: WP03 29/29, WP04 28/28, Points 10/10, MFA 13/13 (21 RPC), alur publikasi 30/30 (disesuaikan ke v4), isolasi demo 16/16.
 > - Advisor: tidak ada temuan baru.
 
+> **Status 29 Nov 2026 — WP05 Company Showcase + WP11 In-house Training: migrasi h & i DITERAPKAN, frontend di-push.**
+> - `20261127h_company_showcase` dan `20261127i_inhouse_training_interest` lulus dry-run di produksi (transaksi + ROLLBACK): 29/29 dan 17/17.
+> - `apply_migration` butuh persetujuan eksplisit. Terapkan h lalu i, kemudian push frontend (Studio memanggil RPC baru).
+> - Perbaikan ikut di `i`: lead dari perusahaan kini punya `source_ref`, karena sebelumnya policy Commander menolak update status lead perusahaan.
+
 ## Deploy order (account with Supabase MCP: project `lbouqcovrnuhahrcnpki`)
 
 ### 1. Apply the migrations

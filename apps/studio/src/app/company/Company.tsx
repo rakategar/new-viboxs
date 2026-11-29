@@ -3,8 +3,8 @@ import { Link } from 'react-router-dom';
 import { ORIGIN } from '@viboxs/shared/ecosystem';
 import { useAuth } from '../../lib/auth';
 import { useAction, useLoad } from '../../lib/hooks';
-import { AVAIL, COMPANY_PURPOSE, COMPANY_STATUS, CONTRACT, HIRE_STAGE, HIRE_STATUS, LEAD_STATUS, WORKPREF, fmtDate, fromLocalInput, toLocalInput } from '../../lib/labels';
-import { sb, must, rpc, sendOutbox, type Company, type HiringRow, type Vacancy } from '../../lib/sb';
+import { AVAIL, COMPANY_PURPOSE, COMPANY_STATUS, CONTRACT, HIRE_STAGE, HIRE_STATUS, LEAD_STATUS, SHOWCASE_STATUS, WORKPREF, fmtDate, fromLocalInput, toLocalInput } from '../../lib/labels';
+import { sb, must, rpc, sendOutbox, type Company, type HiringRow, type Showcase, type Vacancy } from '../../lib/sb';
 import { PendingInvites } from '../Invites';
 import { Area, Badge, Btn, Card, Check, Dialog, Empty, I, KV, Loaded, PageHead, Select, StatusBadge, TagInput, Text, useToast } from '../../ui/kit';
 import Thread from '../Thread';
@@ -50,6 +50,7 @@ export function CompanyHome() {
               )}
               {live && me!.active_role !== 'company_partner' && <p className="st-small st-muted">Ganti konteks ke Company Partner dari menu peran untuk membuka fitur hiring.</p>}
             </Card>}
+            {c && live && <BrandShowcase c={c} onChange={s.reload} />}
             {editable && (
               <Card title={c ? 'Lengkapi pengajuan' : 'Data perusahaan'} desc="Lengkapi identitas perusahaan, email, dan nomor WhatsApp resmi. Logo dapat dikirim lewat form edu.viboxs.com/for-companies atau diminta Commander saat verifikasi. Pembaruan status dikirim lewat email.">
                 <div className="st-form">
@@ -77,6 +78,63 @@ export function CompanyHome() {
         )}
       </Loaded>
     </div>
+  );
+}
+
+const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+
+/**
+ * v4 WP05 Company Showcase (V4-CS-001..003, V4-CP-006): perusahaan terverifikasi meminta logo & namanya tampil di home EDU.
+ * Persetujuan brand berlaku 12 bulan dan bisa ditarik kapan saja; Commander yang memutuskan tayang. Terpisah dari status hiring.
+ */
+function BrandShowcase({ c, onChange }: { c: Company; onChange: () => void }) {
+  const toast = useToast();
+  const sc = useLoad(async () => must(sb.from('st_showcase').select('*').eq('company_id', c.id).maybeSingle()) as Promise<Showcase | null>, [c.id]);
+  const [file, setFile] = useState<File | null>(null);
+  const [rights, setRights] = useState(false);
+  const [consent, setConsent] = useState(false);
+  const { busy, run } = useAction();
+  const x = sc.data;
+  const active = x && ['SUBMITTED', 'PUBLIC_APPROVED'].includes(x.status);
+  const needLogo = !c.logo_path || !c.logo_rights;
+  const submit = () => run('req', async () => {
+    let path: string | null = null;
+    if (file) {
+      if (!LOGO_TYPES.includes(file.type)) throw new Error('Format logo harus PNG, JPG, atau WebP.');
+      if (file.size > 2 * 1024 * 1024) throw new Error('Ukuran logo maksimal 2 MB.');
+      path = `companies/${c.id}/brand-${Date.now()}.${file.type.split('/')[1].replace('jpeg', 'jpg')}`;
+      const { error } = await sb.storage.from('st-company').upload(path, file, { contentType: file.type, upsert: false });
+      if (error) throw new Error(`Logo belum terunggah: ${error.message}`);
+    }
+    return rpc<string>('st_company_showcase_request', { p_consent: true, p_logo_path: path, p_logo_rights: path ? rights : false });
+  }, () => { toast('Pengajuan tampil di EDU masuk antrean Commander.'); setFile(null); sc.reload(); onChange(); }, (e) => toast(e, 'err'));
+  const withdraw = () => run('wd', () => rpc<string>('st_company_showcase_request', { p_consent: false }), () => { toast('Logo perusahaan ditarik dari EDU.'); sc.reload(); }, (e) => toast(e, 'err'));
+  return (
+    <Card title={<span className="st-row">Tampil di EDU {x && <StatusBadge map={SHOWCASE_STATUS} value={x.status} />}</span>}
+      desc="Opsional. Nama dan logo perusahaan bisa ditampilkan di bagian perusahaan pada home edu.viboxs.com setelah ditinjau Commander. Tidak ada label “Official Partner” dan tidak memengaruhi akses hiring.">
+      <Loaded state={sc}>
+        {() => (
+          <div className="st-stack">
+            {x?.review_note && x.status === 'REJECTED' && <div className="st-alert st-alert--warn">Catatan Commander: {x.review_note}</div>}
+            {x?.status === 'PUBLIC_APPROVED' && <p className="st-small">Tayang sejak {x.approved_at ? fmtDate(x.approved_at) : '—'}. Persetujuan brand berlaku sampai {x.consent_expiry ? fmtDate(x.consent_expiry, false) : '—'}.</p>}
+            {x?.status === 'SUBMITTED' && <p className="st-small st-muted">Menunggu peninjauan Commander. Anda bisa menarik pengajuan kapan saja.</p>}
+            {!active && (
+              <div className="st-form">
+                <div className="st-field st-field--wide">
+                  <label htmlFor="co-logo">{needLogo ? 'Logo resmi perusahaan (PNG/JPG/WebP, ≤2 MB)' : 'Ganti logo (opsional)'}</label>
+                  <input id="co-logo" type="file" accept={LOGO_TYPES.join(',')} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+                  {!needLogo && !file && <small className="st-muted">Logo yang sudah dikirim saat pengajuan akan dipakai.</small>}
+                </div>
+                {file && <div className="st-field st-field--wide"><Check label="Perusahaan memiliki hak atas logo ini dan mengizinkan VIBOXS menampilkannya." checked={rights} onChange={setRights} /></div>}
+                <div className="st-field st-field--wide"><Check label="Saya menyetujui nama dan logo perusahaan ditampilkan di edu.viboxs.com selama 12 bulan, dan bisa menariknya kapan saja." checked={consent} onChange={setConsent} /></div>
+                <div className="st-form__act"><Btn kind="primary" busy={busy === 'req'} disabled={!consent || (needLogo && !file) || (!!file && !rights)} onClick={submit}>Ajukan tampil di EDU</Btn></div>
+              </div>
+            )}
+            {active && <div className="st-form__act"><Btn kind="danger" busy={busy === 'wd'} onClick={withdraw}>Tarik dari EDU</Btn></div>}
+          </div>
+        )}
+      </Loaded>
+    </Card>
   );
 }
 
@@ -251,6 +309,48 @@ export function Services() {
           {(d) => <ul className="st-list">{d.map((l) => <li key={l.ref}><span><b>{l.ref}</b><small>{l.summary}</small></span><StatusBadge map={LEAD_STATUS} value={l.status} /><span className="st-small st-muted">{fmtDate(l.created_at, false)}</span></li>)}</ul>}
         </Loaded>
       </Card>
+    </div>
+  );
+}
+
+const TRAINING_MODE: [string, string][] = [['remote', 'Remote / online'], ['onsite', 'Onsite di kantor'], ['hybrid', 'Hybrid']];
+const TRAINING_BLANK = { goal: '', participants: '', level: '', skills: '', mode: 'remote', location: '', timeframe: '', budget: '' };
+
+/**
+ * v4 WP11 In-house Training — Coming Soon (V4-IH-001..003): hanya form minat → lead Commander.
+ * Tidak ada jadwal, kuotasi, slot trainer, atau pembayaran. Copy v4 §15.
+ */
+export function InhouseTraining() {
+  const toast = useToast();
+  const [f, setF] = useState(TRAINING_BLANK);
+  const { busy, run } = useAction();
+  const s = useLoad(() => rpc<{ ref: string; summary: string; status: string; created_at: string }[]>('st_company_training_leads'));
+  const set = (k: keyof typeof TRAINING_BLANK, v: string) => setF({ ...f, [k]: v });
+  const submit = () => run('s', () => rpc<string>('st_company_training_interest', { p: f }),
+    (ref) => { toast(`Minat ${ref} tercatat. Tim VIBOXS akan menghubungi PIC untuk diskusi kebutuhan.`); setF(TRAINING_BLANK); s.reload(); }, (e) => toast(e, 'err'));
+  return (
+    <div className="st-page-in">
+      <PageHead eyebrow="Company Workspace · Coming Soon" title="In-house Training" desc="Pelatihan AI untuk kebutuhan tim Anda. Program in-house sedang kami persiapkan bersama kontributor terverifikasi." />
+      <div className="st-alert st-alert--info"><span>Sampaikan kebutuhan perusahaan Anda agar tim kami dapat meninjau format yang paling sesuai. Pengajuan minat bukan konfirmasi jadwal atau penawaran harga final.</span></div>
+      <Card title="Ajukan minat">
+        <div className="st-form">
+          <Area label="Tujuan training" value={f.goal} onChange={(v) => set('goal', v)} rows={3} hint="Hasil yang diharapkan tim setelah pelatihan — minimal 40 karakter." wide />
+          <Text label="Perkiraan jumlah peserta" type="number" value={f.participants} onChange={(v) => set('participants', v)} />
+          <Text label="Tingkat peserta" value={f.level} onChange={(v) => set('level', v)} placeholder="Pemula, menengah, manajer…" />
+          <Text label="Skill / tools yang ingin dikuasai" value={f.skills} onChange={(v) => set('skills', v)} wide />
+          <Select label="Format" value={f.mode} onChange={(v) => set('mode', v)} options={TRAINING_MODE} />
+          <Text label="Lokasi (bila onsite/hybrid)" value={f.location} onChange={(v) => set('location', v)} />
+          <Text label="Perkiraan waktu" value={f.timeframe} onChange={(v) => set('timeframe', v)} placeholder="mis. Februari 2027" />
+          <Text label="Anggaran (opsional)" value={f.budget} onChange={(v) => set('budget', v)} />
+          <div className="st-form__act"><Btn kind="primary" busy={busy === 's'} onClick={submit}>Kirim minat</Btn></div>
+        </div>
+      </Card>
+      <Card title="Minat terkirim">
+        <Loaded state={s} empty={(d) => (d.length ? null : <p className="st-muted st-small">Belum ada.</p>)}>
+          {(d) => <ul className="st-list">{d.map((l) => <li key={l.ref}><span><b>{l.ref}</b><small>{l.summary}</small></span><StatusBadge map={LEAD_STATUS} value={l.status} /><span className="st-small st-muted">{fmtDate(l.created_at, false)}</span></li>)}</ul>}
+        </Loaded>
+      </Card>
+      <p className="st-small st-muted">Jadwal, silabus, dan harga hanya disepakati lewat proposal dan perjanjian training resmi. Skema bagi hasil EDU tidak berlaku untuk training in-house.</p>
     </div>
   );
 }

@@ -55,6 +55,7 @@ const CompanyHome = lazy(() => import('./app/company/Company').then((m) => ({ de
 const Talent = lazy(() => import('./app/company/Company').then((m) => ({ default: m.Talent })));
 const Pipeline = lazy(() => import('./app/company/Company').then((m) => ({ default: m.Pipeline })));
 const CompanyServices = lazy(() => import('./app/company/Company').then((m) => ({ default: m.Services })));
+const InhouseTraining = lazy(() => import('./app/company/Company').then((m) => ({ default: m.InhouseTraining })));
 const ShowcaseProfile = lazy(() => import('./app/ranger/Profile'));
 
 const PUBLIC = ['/', '/login', '/daftar', '/reset'];
@@ -158,6 +159,7 @@ export default function App() {
           <Route path="/company/talent" element={<Need roles={['company_partner']}><Talent /></Need>} />
           <Route path="/company/pipeline" element={<Need roles={['company_partner']}><Pipeline /></Need>} />
           <Route path="/company/services" element={<Need roles={['company_partner']}><CompanyServices /></Need>} />
+          <Route path="/company/training" element={<Need roles={['company_partner']}><InhouseTraining /></Need>} />
           <Route path="/showcase" element={<Need roles={['ranger', 'opc_founder']}><ShowcaseProfile /></Need>} />
 
           <Route path="/business/profile" element={<Need roles={BIZ}><OrgProfile /></Need>} />

@@ -137,8 +137,10 @@ export interface Vacancy { id: string; company_id: string; title: string; skills
 export interface VacancyBrief { title: string; skills?: string[]; location?: string; work_mode: string; contract_type: string; process?: string; comp_range?: string }
 export interface HiringRow { id: string; side: 'company' | 'candidate'; company: string; candidate_alias: string | null; vacancy_title: string; message: string; status: string; stage: string | null; interview_at: string | null; interview_url: string | null; created_at: string }
 export interface Showcase {
-  id: string; kind: 'ranger' | 'opc'; owner_id: string; display_name: string; specialization: string; summary: string; evidence: { label: string; url: string }[]; image_url: string | null; link: string | null;
+  id: string; kind: 'ranger' | 'opc' | 'company'; owner_id: string; display_name: string; specialization: string; summary: string; evidence: { label: string; url: string }[]; image_url: string | null; link: string | null;
   product_status: string | null; consent_at: string | null; consent_version: string | null; income_consent: boolean; income_amount: number | null; income_from: string | null; income_to: string | null;
   status: string; review_note: string | null; approved_at: string | null; review_due: string | null; updated_at: string;
+  /** v4 WP05 — hanya kind='company'. logo_path = salinan publik di edu-media setelah disetujui. */
+  company_id: string | null; logo_path: string | null; industry: string | null; website: string | null; display_order: number; brand_consent_at: string | null; consent_expiry: string | null;
 }
 export interface RangerStatus { person_id: string; origin: string; status: string; request_reason: string | null; requested_at: string | null; clearance_note: string | null; decided_at: string | null }
