@@ -4,7 +4,7 @@ import { mailto } from '@viboxs/shared/ecosystem';
 import { useAuth } from '../lib/auth';
 import { useAction, useLoad } from '../lib/hooks';
 import { ROLE, GRANT_STATUS, ago, fmtDate } from '../lib/labels';
-import { sb, must, type Notification, type Grant } from '../lib/sb';
+import { sb, must, rpc, type Notification, type Grant } from '../lib/sb';
 import { Btn, Card, ComingSoon, Empty, I, Loaded, PageHead, StatusBadge, TagInput, Text, Tabs, useToast } from '../ui/kit';
 
 export function Notifications() {
@@ -89,6 +89,10 @@ export function Settings() {
               {(c) => <ul className="st-list">{c.map((x) => <li key={x.id}><span><b>{x.purpose === 'marketing' ? 'Info pemasaran' : 'Pemrosesan data akun'}</b><small>Versi {x.version} · {fmtDate(x.created_at, false)}</small></span>{x.choice ? <span className="st-badge st-badge--ok">Setuju</span> : <span className="st-badge st-badge--muted">Tidak</span>}</li>)}</ul>}
             </Loaded>
             <div className="st-row st-mt">
+              <Btn size="sm" busy={busy === 'exp'} onClick={() => run('exp', () => rpc<Record<string, unknown>>('st_my_discovery_export'), (d) => {
+                const url = URL.createObjectURL(new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' }));
+                const a = document.createElement('a'); a.href = url; a.download = `viboxs-discover-my-path-${new Date().toISOString().slice(0, 10)}.json`; a.click(); URL.revokeObjectURL(url);
+              }, (m) => toast(m, 'err'))}><I.file size={14} />Unduh data Discover My Path (JSON)</Btn>
               <a className="st-btn st-btn--ghost st-btn--sm" href={mailto('Permintaan data pribadi — VIBOXS Studio', `Akun: ${p.email}\nJenis permintaan (ekspor / koreksi / hapus / cabut persetujuan):\n`)}><I.file size={14} />Ajukan permintaan data</a>
             </div>
             <p className="st-hint st-mt">Permintaan ekspor/penghapusan diproses manual sesuai UU 27/2022; catatan akuntansi & audit disimpan sesuai kewajiban hukum.</p>

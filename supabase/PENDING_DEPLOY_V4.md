@@ -106,3 +106,11 @@ Do these checks with the demo accounts (credentials are in the internal RAHASIA 
 
 - **Media validation is client-side only.** Magic bytes are checked in the browser and the cover is re-encoded to WebP, which strips EXIF. The server enforces only the bucket MIME allowlist and the 5 MB limit. A `media-intake` edge function with server-side scanning (ADR-3) does not exist yet.
 - **Old public cover files are not deleted.** When a cover is replaced, the old file stays in `edu-media`.
+
+## 2026-11-29 — WP06 Discover My Path naratif (DITERAPKAN: migrasi 20261129a, st-ai v6, st-notify v3, frontend Studio)
+- Migrasi `20261129a_discovery_narrative.sql` — dry-run produksi + `tests/v4_discovery_weekly.sql`: 35/35 (rollback).
+- Urutan deploy wajib: (1) apply migrasi → (2) deploy edge `st-ai` + `st-notify` → (3) push frontend Studio.
+  Frontend sebelum migrasi = halaman learner error (RPC `st_my_path` belum ada).
+- Flag baru: `discovery_policy` (ON, 7 hari, min 80/40 karakter), `discovery_reminder_email` (OFF — pengingat in-app saja sampai disetujui).
+- Cron baru `st-discovery-reminders` 01:00 UTC (08:00 WIB), dedupe per (orang, tanggal jatuh tempo).
+- Dampak data nyata: 3 learner lama berstatus DISCOVERY_REQUIRED (harus menulis 6 narasi sekali untuk rekomendasi personal); akses program tidak berubah.

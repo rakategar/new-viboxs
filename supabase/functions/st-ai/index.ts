@@ -2,14 +2,14 @@
 // POST /functions/v1/st-ai  Authorization: Bearer <JWT Studio>
 //   { action: 'assessment_draft', program_id, mcq?, essay? }  → kontributor pemilik program; hasil = DRAF (tidak disimpan, tidak dirilis)
 //   { action: 'essay_suggest', attempt_id }                   → Commander; saran skor + confidence + bukti, BUKAN skor final
-//   { action: 'discovery_summary' }                            → learner; ringkasan kebutuhan + pilihan dari katalog tayang (disaring server)
+//   { action: 'discovery_summary' }                            → learner; ringkasan 6 narasi (disamarkan) + pilihan dari katalog tayang; disimpan ke versi discovery, learner menyetujui
 // Pertahanan: konten pengguna dibungkus sebagai data, output JSON divalidasi & dipangkas, batas harian per orang & global, semua panggilan dicatat.
 // Tanpa DEEPSEEK_API_KEY / flag OFF / kuota habis → 409 dengan pesan; alur manual (dan rules-v1) tetap jalan.
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.45.4';
 
 const STUDIO = 'https://studio.viboxs.com';
 const LOCAL = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
-const PROMPT_V = { assessment_draft: 'asm-draft-v1', essay_suggest: 'essay-suggest-v1', discovery_summary: 'discovery-v1' } as const;
+const PROMPT_V = { assessment_draft: 'asm-draft-v1', essay_suggest: 'essay-suggest-v1', discovery_summary: 'discovery-narrative-v2' } as const;
 type Purpose = keyof typeof PROMPT_V;
 
 const cors = (o: string | null) => ({
@@ -20,6 +20,8 @@ const cors = (o: string | null) => ({
 });
 class Fail extends Error { constructor(public status: number, msg: string) { super(msg); } }
 
+// Sanitasi data pribadi sebelum dikirim ke AI eksternal (v4 §06.2): email, nomor HP, dan URL disamarkan.
+const mask = (t: string) => t.replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '[email]').replace(/(https?:\/\/|www\.)\S+/gi, '[tautan]').replace(/(\+?62|0)[\s.-]?8[\d\s.-]{7,13}\d/g, '[telepon]');
 const norm = (t: string) => t.toLowerCase().replace(/\s+/g, ' ').trim();
 const clip = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/<[^>]*>/g, '').trim().slice(0, max) : '');
 const data = (label: string, v: unknown) => `<data name="${label}">\n${typeof v === 'string' ? v : JSON.stringify(v ?? null)}\n</data>`;
@@ -165,28 +167,32 @@ Skema: {"items":[{"index":0,"score":0,"confidence":"low","evidence":[""],"streng
       return json({ suggestion });
     }
 
-    // discovery_summary
-    const { data: lp } = await as.from('st_learner_profiles').select('goal, level, hours, interests, formats, answers, version').eq('person_id', uid).maybeSingle();
-    if (!lp) throw new Fail(409, 'Isi asesmen awal dulu.');
+    // discovery_summary (v4 WP06): 6 narasi versi terbaru; server menolak bila PATH_REFRESH_REQUIRED.
+    const { data: inp, error: ie } = await as.rpc('st_discovery_ai_input');
+    if (ie) throw new Fail(409, ie.message.replace(/^PATH_REFRESH_REQUIRED:\s*/, ''));
+    const narrative = Object.fromEntries(Object.entries((inp.data ?? {}) as Record<string, unknown>).map(([k, v]) => [k, mask(clip(v, 4000))]));
     const { data: progs } = await admin.from('edu_programs').select('id, slug, data').eq('published', true);
     const catalog = (progs ?? []).filter((x) => x.data?.qa !== true && ['OPEN', 'ANNOUNCED', 'AVAILABLE', 'RESCHEDULED'].includes(String(x.data?.status ?? '')))
       .map((x) => ({ id: x.slug, title: x.data.title, type: x.data.type, level: x.data.level ?? null, summary: clip(x.data.summary, 300), tags: x.data.tags ?? [], prerequisite: x.data.forWho ?? null }));
-    const sys = `Kamu menyusun ringkasan kebutuhan belajar AI untuk learner VIBOXS EDU dari jawaban discovery.
-Pilih maksimal 3 program HANYA dari katalog (pakai "id" persis). Jika tidak ada yang cocok, kosongkan "recommended_product_ids" — jangan mengarang kelas.
+    const sys = `Kamu menyusun ringkasan kebutuhan belajar AI untuk learner VIBOXS EDU dari enam jawaban tertulis Discover My Path
+(kondisi saat ini, tujuan 1–3 bulan, hambatan, kemampuan & tools, tugas nyata, sumber daya/waktu/biaya/preferensi).
+Rangkum kondisi & tujuan, petakan celah kemampuan, lalu urutkan maksimal 3 program HANYA dari katalog (pakai "id" persis) beserta alasan dan prasyarat.
+Jika tidak ada yang cocok, kosongkan "recommended_product_ids" — jangan mengarang kelas. Data pribadi sudah disamarkan ([email], [telepon], [tautan]).
 Bukan tes psikologi; jangan menjanjikan pekerjaan atau penghasilan. Pakai sapaan "kamu".
-Skema: {"goal":"","current_gap":"","recommended_product_ids":[""],"reasons":{"<id>":""},"confidence_band":"low|medium|high","alternative_actions":[""]}`;
-    const ai = await deepseek(sys, `${data('discovery', lp)}\n${data('katalog', catalog)}`, 1200);
+Skema: {"summary":"","goal":"","current_gap":"","recommended_product_ids":[""],"reasons":{"<id>":""},"prerequisites":{"<id>":""},"confidence_band":"low|medium|high","alternative_actions":[""]}`;
+    const ai = await deepseek(sys, `${data('discovery', { narrative, meta: inp.meta })}\n${data('katalog', catalog)}`, 1400);
     const ids = new Set(catalog.map((c) => c.id));
     const rec = (Array.isArray(ai.out.recommended_product_ids) ? ai.out.recommended_product_ids : []).map(String).filter((id) => ids.has(id)).slice(0, 3);
-    const reasons = (ai.out.reasons ?? {}) as Record<string, unknown>;
+    const reasons = (ai.out.reasons ?? {}) as Record<string, unknown>, pre = (ai.out.prerequisites ?? {}) as Record<string, unknown>;
     const result = {
-      goal: clip(ai.out.goal, 300), current_gap: clip(ai.out.current_gap, 600),
-      recommended: rec.map((id) => ({ slug: id, title: catalog.find((c) => c.id === id)!.title, reason: clip(reasons[id], 300) })),
+      summary: clip(ai.out.summary, 600), goal: clip(ai.out.goal, 300), current_gap: clip(ai.out.current_gap, 600),
+      recommended: rec.map((id) => ({ slug: id, title: catalog.find((c) => c.id === id)!.title, reason: clip(reasons[id], 300), prerequisite: clip(pre[id], 200) })),
       confidence_band: ['low', 'medium', 'high'].includes(String(ai.out.confidence_band)) ? ai.out.confidence_band : 'low',
       alternative_actions: (Array.isArray(ai.out.alternative_actions) ? ai.out.alternative_actions : []).map((x) => clip(x, 200)).filter(Boolean).slice(0, 4),
-      discovery_version: lp.version, model: ai.model, prompt_version: PROMPT_V[purpose],
+      discovery_version: inp.version, model: ai.model, prompt_version: PROMPT_V[purpose],
     };
-    await log('ok', { ref_id: `discovery:v${lp.version}`, model: ai.model, input_tokens: ai.inTok, output_tokens: ai.outTok });
+    await admin.from('st_discovery_versions').update({ ai_summary: result, ai_model: ai.model }).eq('person_id', uid).eq('version', inp.version).eq('schema', 'narrative-v1');
+    await log('ok', { ref_id: `discovery:v${inp.version}`, model: ai.model, input_tokens: ai.inTok, output_tokens: ai.outTok });
     return json(result);
   } catch (e) {
     const f = e instanceof Fail ? e : new Fail(500, 'Terjadi kesalahan. Coba lagi.');

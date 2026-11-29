@@ -46,7 +46,7 @@ const NAV: Record<Role, NavItem[]> = {
   ],
   learner: [
     { to: '/workspace', label: 'Ringkasan', icon: I.grid, end: true },
-    { to: '/learn/assessment', label: 'Discover My Path', icon: I.compass },
+    { to: '/learn/discover', label: 'Discover My Path', icon: I.compass },
     { to: '/learn/catalog', label: 'Cari program', icon: I.search },
     { to: '/learn/my', label: 'My Learning', icon: I.book },
     { to: '/learn/report', label: 'Asesmen & laporan', icon: I.file },

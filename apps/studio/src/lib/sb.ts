@@ -74,7 +74,7 @@ export function errMsg(e: unknown): string {
   if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'Koneksi terputus. Periksa internet lalu coba lagi.';
   if (/duplicate key/i.test(m)) return 'Data yang sama sudah ada.';
   if (/violates check constraint/i.test(m)) return 'Ada isian yang formatnya belum sesuai.';
-  return m.replace(/^.*?ERROR:\s*/, '');
+  return m.replace(/^.*?ERROR:\s*/, '').replace(/^PATH_REFRESH_REQUIRED:\s*/, '');
 }
 
 /** Panggil RPC, lempar Error dengan pesan aman. */
@@ -123,7 +123,18 @@ export interface Question { type: 'mcq' | 'essay'; prompt: string; options?: str
 export interface Assessment { id: string; program_id: string; kind: 'webinar' | 'ebook'; title: string; questions: Question[]; pass_score: number; status: string; version: number; author_id: string; review_note: string | null; released_at: string | null; updated_at: string }
 export interface Attempt { id: string; assessment_id: string; person_id: string; answers: unknown[]; mcq_correct: number; mcq_total: number; status: string; score: number | null; feedback: string | null; history: Record<string, unknown>[]; created_at: string; reviewed_at: string | null; ai_suggestion?: AiEssaySuggestion | null }
 export interface AiEssaySuggestion { items: { index: number; score: number; confidence: 'low' | 'medium' | 'high'; evidence: string[]; strengths: string; gaps: string; flags: string[] }[]; overall_note: string; model: string; prompt_version: string; at: string }
-export interface AiDiscovery { goal: string; current_gap: string; recommended: { slug: string; title: string; reason: string }[]; confidence_band: 'low' | 'medium' | 'high'; alternative_actions: string[]; discovery_version: number; model: string }
+export interface Narrative { current_state: string; goal_1_3m: string; obstacles: string; skills_tools_examples: string; target_tasks: string; resources_time_budget_prefs: string }
+export interface PathSummary { source?: 'ai' | 'rules'; summary?: string; goal: string; current_gap: string; recommended: { slug: string; title: string; reason: string; prerequisite?: string }[] }
+/** st_my_path (v4 WP06). summary/ai_summary hanya terisi saat state OK. */
+export interface MyPath {
+  state: 'OK' | 'PATH_REFRESH_REQUIRED' | 'DISCOVERY_REQUIRED'; policy: { refresh_days: number; min_chars: number; min_chars_resources: number; max_chars: number };
+  submitted_at: string | null; next_due_at: string | null; version: number | null; narrative: Partial<Narrative> | null; meta: Record<string, unknown> | null;
+  draft: { data: Partial<Narrative>; meta: Record<string, unknown>; updated_at: string } | null;
+  ai_summary: (AiDiscovery & { summary?: string }) | null; ai_model: string | null; confirmed_at: string | null; summary: PathSummary | null; streak_weeks: number; versions: number;
+}
+export interface ReportRow { id: string; assessment_id: string; title: string; program_title: string; kind: string; assessment_version: number; status: string; score: number | null; pass_score: number; verified: boolean;
+  mcq_correct: number; mcq_total: number; feedback: string | null; next_step: string | null; reviewer: string | null; reviewed_at: string | null; ai_model: string | null; appeals: number; created_at: string }
+export interface AiDiscovery { goal: string; current_gap: string; recommended: { slug: string; title: string; reason: string; prerequisite?: string }[]; confidence_band: 'low' | 'medium' | 'high'; alternative_actions: string[]; discovery_version: number; model: string }
 export interface CreatorSale { program_id: string; slug: string; title: string; published: boolean; kind: string; starts_at: string | null; paid_orders: number; free_orders: number; refunded_orders: number; active_participants: number; basis: number; contributor_share: number; token_value: number; contributor_cash: number; released: number }
 export interface Company {
   id: string; ref: string; owner_id: string | null; legal_name: string; nib: string | null; business_domain: string | null; business_email: string; pic_name: string; pic_role: string; hiring_needs: string;

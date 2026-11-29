@@ -28,7 +28,7 @@ const RangerList = lazy(() => import('./app/ranger/RangerList'));
 const RangerMission = lazy(() => import('./app/ranger/RangerMission'));
 const Earnings = lazy(() => import('./app/ranger/Earnings'));
 const Programs = lazy(() => import('./app/creator/Programs'));
-const Assessment = lazy(() => import('./app/learn/Assessment'));
+const DiscoverPath = lazy(() => import('./app/learn/Discover'));
 const Recommendations = lazy(() => import('./app/learn/Recommendations'));
 const Apply = lazy(() => import('./app/learn/Apply'));
 const OrgProfile = lazy(() => import('./app/business/OrgProfile'));
@@ -114,6 +114,7 @@ export default function App() {
           <Route path="/workspace" element={<Workspace />} />
           <Route path="/notifications" element={<Notifications />} />
           <Route path="/settings/profile" element={<Settings />} />
+          <Route path="/settings/privacy" element={<Settings />} />
           <Route path="/soon" element={<Soon />} />
 
           <Route path="/command/applications" element={<Need roles={CMD}><Applications /></Need>} />
@@ -141,7 +142,8 @@ export default function App() {
           <Route path="/creator/sales" element={<Need roles={['trainer']}><CreatorSales /></Need>} />
           <Route path="/creator/assessments" element={<Need roles={['trainer']}><CreatorAssessments /></Need>} />
 
-          <Route path="/learn/assessment" element={<Need roles={['learner']}><Assessment /></Need>} />
+          <Route path="/learn/discover" element={<Need roles={['learner']}><DiscoverPath /></Need>} />
+          <Route path="/learn/assessment" element={<Navigate to="/learn/discover" replace />} />
           <Route path="/learn/recommendations" element={<Need roles={['learner']}><Recommendations /></Need>} />
           <Route path="/learn/early-points" element={<Navigate to="/workspace" replace />} />
           <Route path="/learn/apply" element={<Need roles={['learner']}><Apply /></Need>} />

@@ -224,6 +224,7 @@ function AttemptReview({ t, onClose, onDone }: { t: Attempt & { a?: Assessment }
   const toast = useToast();
   const [score, setScore] = useState(t.score != null ? String(t.score) : '');
   const [fb, setFb] = useState('');
+  const [next, setNext] = useState('');
   const [sug, setSug] = useState<AiEssaySuggestion | null>(t.ai_suggestion ?? null);
   const { busy, run } = useAction();
   const hint = (i: number) => sug?.items.find((x) => x.index === i);
@@ -252,7 +253,8 @@ function AttemptReview({ t, onClose, onDone }: { t: Attempt & { a?: Assessment }
         <div className="st-form">
           <Text label="Skor (0–100)" type="number" min={0} value={score} onChange={setScore} />
           <Area label="Umpan balik" value={fb} onChange={setFb} rows={3} hint="Jelaskan dasar skor sesuai rubrik." />
-          <div className="st-form__act"><Btn kind="primary" busy={busy === 's'} onClick={() => run('s', () => rpc('st_review_attempt', { p_attempt: t.id, p_score: Number(score), p_feedback: fb }), onDone, (e) => toast(e, 'err'))}>Simpan penilaian</Btn></div>
+          <Area label="Langkah belajar berikutnya (opsional)" value={next} onChange={setNext} rows={2} hint="Tampil di report learner, mis. program atau latihan lanjutan." />
+          <div className="st-form__act"><Btn kind="primary" busy={busy === 's'} onClick={() => run('s', () => rpc('st_review_attempt', { p_attempt: t.id, p_score: Number(score), p_feedback: fb, p_next_step: next || null }), onDone, (e) => toast(e, 'err'))}>Simpan penilaian</Btn></div>
         </div>
       </div>
     </Dialog>

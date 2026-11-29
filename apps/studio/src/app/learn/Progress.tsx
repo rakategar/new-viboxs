@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../lib/auth';
 import { useAction, useLoad } from '../../lib/hooks';
 import { ATTEMPT_STATUS, AVAIL, CONTRACT, HIRE_STAGE, HIRE_STATUS, STAR_CODE, STAR_LEVELS, WORKPREF, fmtDate, starLevel } from '../../lib/labels';
-import { sb, must, rpc, type Attempt, type HiringRow, type StarEvent, type Talent, type TokenRow, type VacancyBrief } from '../../lib/sb';
+import { sb, must, rpc, type HiringRow, type MyPath, type ReportRow, type StarEvent, type Talent, type TokenRow, type VacancyBrief } from '../../lib/sb';
 import { Area, Badge, Btn, Card, Dialog, Empty, I, KV, Loaded, PageHead, Select, StatusBadge, TagInput, Text, Toggle, useToast } from '../../ui/kit';
 import Thread from '../Thread';
 
@@ -11,15 +11,11 @@ interface MyAsm { id: string; program_id: string; program_title: string; kind: '
 
 /** Assessment & Report (PRD §06.3–06.5): hanya asesmen yang dirilis reviewer untuk program yang Anda miliki. */
 export function Report() {
-  const { me } = useAuth();
   const toast = useToast();
-  const [appeal, setAppeal] = useState<Attempt | null>(null);
+  const [appeal, setAppeal] = useState<ReportRow | null>(null);
   const s = useLoad(async () => {
-    const [list, attempts] = await Promise.all([
-      rpc<MyAsm[]>('st_my_assessments'),
-      must(sb.from('st_assessment_attempts').select('*').eq('person_id', me!.profile.id).order('created_at', { ascending: false })) as Promise<Attempt[]>,
-    ]);
-    return { list, attempts };
+    const [list, attempts, path] = await Promise.all([rpc<MyAsm[]>('st_my_assessments'), rpc<ReportRow[]>('st_my_report'), rpc<MyPath>('st_my_path')]);
+    return { list, attempts, path };
   });
   return (
     <div className="st-page-in">
@@ -27,6 +23,7 @@ export function Report() {
       <Loaded state={s}>
         {(d) => (
           <>
+            {d.path.state === 'PATH_REFRESH_REQUIRED' && <div className="st-alert st-alert--warn"><b>Perbarui Discover My Path</b> sebelum mengirim asesmen berikutnya. Hasil yang sudah ada dan program yang kamu miliki tetap bisa diakses. <Link to="/learn/discover">Perbarui sekarang</Link></div>}
             <Card title="Asesmen tersedia">
               {!d.list.length ? <Empty title="Belum ada asesmen" icon={I.compass}>Asesmen muncul setelah program yang Anda ikuti punya summary kontributor dan soal yang sudah ditinjau reviewer.</Empty> : (
                 <ul className="st-list">{d.list.map((a) => (
@@ -38,15 +35,25 @@ export function Report() {
                 ))}</ul>
               )}
             </Card>
-            <Card title="Competency report" desc="Bukti asesmen beserta versi, reviewer, dan tanggal. Ditampilkan ke perusahaan hanya bila Anda mengizinkannya di Karier.">
+            <Card title="Verified Competency Report" desc="Materi, skor, umpan balik, versi asesmen, reviewer, dan langkah berikutnya. Hanya hasil berlabel Terverifikasi yang boleh dipakai sebagai referensi; ditampilkan ke perusahaan hanya bila kamu mengizinkannya di Karier.">
               {!d.attempts.length ? <p className="st-muted st-small">Belum ada hasil.</p> : (
-                <ul className="st-list">{d.attempts.map((t) => (
+                <ul className="st-report">{d.attempts.map((t) => (
                   <li key={t.id}>
-                    <span><b>{d.list.find((a) => a.id === t.assessment_id)?.title ?? 'Asesmen'}</b><small>{fmtDate(t.created_at, false)}{t.mcq_total ? ` · PG ${t.mcq_correct}/${t.mcq_total}` : ''}{t.reviewed_at ? ` · ditinjau ${fmtDate(t.reviewed_at, false)}` : ''}{t.history.length ? ` · ${t.history.length} riwayat` : ''}</small></span>
-                    <StatusBadge map={ATTEMPT_STATUS} value={t.status} />
-                    <b className="st-mono">{t.score ?? '—'}</b>
-                    {t.status !== 'NEEDS_REVIEW' ? <Btn size="sm" kind="quiet" onClick={() => setAppeal(t)}>Banding</Btn>
-                      : <small className="st-muted">Jawabanmu sudah diterima dan sedang ditinjau. Hasil akan muncul setelah proses penilaian selesai.</small>}
+                    <div className="row-between">
+                      <span className="st-stack--tight"><b>{t.title}</b><small className="st-muted">{t.program_title} · {t.kind === 'ebook' ? 'esai e-book' : 'webinar'} · versi asesmen {t.assessment_version} · dikirim {fmtDate(t.created_at, false)}</small></span>
+                      <span className="st-row">{t.verified ? <Badge tone="ok">Terverifikasi</Badge> : <StatusBadge map={ATTEMPT_STATUS} value={t.status} />}<b className="st-mono">{t.score ?? '—'}</b><small className="st-muted">/ lulus ≥ {t.pass_score}</small></span>
+                    </div>
+                    {t.status === 'NEEDS_REVIEW' ? <small className="st-muted">Jawabanmu sudah diterima dan sedang ditinjau. Hasil akan muncul setelah proses penilaian selesai.</small> : (
+                      <dl className="st-kvs">
+                        {t.mcq_total > 0 && <><dt>Pilihan ganda</dt><dd>{t.mcq_correct}/{t.mcq_total} benar (dinilai mesin)</dd></>}
+                        {t.feedback && <><dt>Umpan balik</dt><dd>{t.feedback}</dd></>}
+                        {t.next_step && <><dt>Langkah berikutnya</dt><dd>{t.next_step}</dd></>}
+                        <dt>Ditinjau</dt><dd>{t.reviewed_at ? `${t.reviewer ?? 'Reviewer VIBOXS'} · ${fmtDate(t.reviewed_at, false)}` : 'Dinilai otomatis (pilihan ganda)'}{t.ai_model ? ` · saran AI ${t.ai_model}, keputusan reviewer` : ''}</dd>
+                        {t.appeals > 0 && <><dt>Peninjauan ulang</dt><dd>{t.appeals}× diajukan · skor lama tetap tercatat</dd></>}
+                      </dl>
+                    )}
+                    {!t.verified && t.status !== 'NEEDS_REVIEW' && <small className="st-muted">Belum terverifikasi — tidak ditampilkan sebagai kredensial.</small>}
+                    {t.status !== 'NEEDS_REVIEW' && <span><Btn size="sm" kind="quiet" onClick={() => setAppeal(t)}>Ajukan peninjauan ulang</Btn></span>}
                   </li>
                 ))}</ul>
               )}
@@ -54,20 +61,20 @@ export function Report() {
           </>
         )}
       </Loaded>
-      {appeal && <Appeal t={appeal} onClose={() => setAppeal(null)} onDone={() => { setAppeal(null); toast('Banding dikirim ke reviewer. Skor lama tetap tercatat.'); s.reload(); }} />}
+      {appeal && <Appeal t={appeal} onClose={() => setAppeal(null)} onDone={() => { setAppeal(null); toast('Permintaan peninjauan ulang dikirim ke reviewer. Skor lama tetap tercatat.'); s.reload(); }} />}
     </div>
   );
 }
 
-function Appeal({ t, onClose, onDone }: { t: Attempt; onClose: () => void; onDone: () => void }) {
+function Appeal({ t, onClose, onDone }: { t: ReportRow; onClose: () => void; onDone: () => void }) {
   const toast = useToast();
   const [why, setWhy] = useState('');
   const { busy, run } = useAction();
   return (
-    <Dialog open onClose={onClose} title="Ajukan banding">
+    <Dialog open onClose={onClose} title="Ajukan peninjauan ulang">
       <div className="st-stack">
         <Area label="Alasan" value={why} onChange={setWhy} rows={4} hint="Jelaskan bagian mana yang menurut Anda keliru dinilai. Reviewer melihat jawaban, rubrik, dan riwayat skor." />
-        <div className="st-dlg__foot"><Btn kind="primary" busy={busy === 'a'} onClick={() => run('a', () => rpc('st_appeal_attempt', { p_attempt: t.id, p_reason: why }), onDone, (e) => toast(e, 'err'))}>Kirim banding</Btn></div>
+        <div className="st-dlg__foot"><Btn kind="primary" busy={busy === 'a'} onClick={() => run('a', () => rpc('st_appeal_attempt', { p_attempt: t.id, p_reason: why }), onDone, (e) => toast(e, 'err'))}>Kirim permintaan</Btn></div>
       </div>
     </Dialog>
   );
@@ -116,31 +123,44 @@ export function TakeAssessment() {
   );
 }
 
-/** Star Ranking (PRD §06.6): indikator AKTIVITAS — bintang terisi kontinu, label teks untuk pembaca layar, tanpa animasi saat reduced motion. */
+/** Star Ranking (v4 §06.4): bintang dengan permukaan cairan emas yang naik mengikuti progres dalam rentang level.
+ *  Gelombang & glow mati saat prefers-reduced-motion. Streak check-in hanya penanda, tidak menambah Star. */
 export function Stars() {
-  const s = useLoad(async () => must(sb.from('st_star_events').select('*').order('created_at', { ascending: false })) as Promise<StarEvent[]>);
-  const total = (s.data ?? []).reduce((a, e) => a + e.units, 0);
+  const s = useLoad(async () => {
+    const [ev, path] = await Promise.all([must(sb.from('st_star_events').select('*').order('created_at', { ascending: false })) as Promise<StarEvent[]>, rpc<MyPath>('st_my_path')]);
+    return { ev, path };
+  });
+  const total = (s.data?.ev ?? []).reduce((a, e) => a + e.units, 0);
   const lv = starLevel(total);
+  const y = 100 - lv.fill * 100;
+  const STAR = 'M50 6l12.9 27.3 29.6 3.6-21.8 20.4 5.6 29.4L50 72.1 23.7 86.7l5.6-29.4L7.5 36.9l29.6-3.6z';
   return (
     <div className="st-page-in">
-      <PageHead eyebrow="EDU Learner" title="Star Ranking" desc="Penanda keterlibatan belajar, bukan sertifikasi profesi. Setiap aktivitas tercatat sekali; refund membalik progres." />
+      <PageHead eyebrow="EDU Learner" title="Star Ranking" desc="Learning Engagement Rank — penanda keterlibatan belajar, bukan sertifikasi profesi dan bukan saldo token. Setiap aktivitas tercatat sekali; refund membalik progres." />
       <Card>
-        <div className="st-star" role="img" aria-label={`${lv.name}: ${total} unit progres${lv.next ? `, ${lv.next - total} lagi menuju level berikutnya` : ''}`}>
-          <svg viewBox="0 0 100 100" width="120" height="120" aria-hidden="true">
-            <defs><clipPath id="st-star-clip"><path d="M50 6l12.9 27.3 29.6 3.6-21.8 20.4 5.6 29.4L50 72.1 23.7 86.7l5.6-29.4L7.5 36.9l29.6-3.6z" /></clipPath></defs>
-            <path d="M50 6l12.9 27.3 29.6 3.6-21.8 20.4 5.6 29.4L50 72.1 23.7 86.7l5.6-29.4L7.5 36.9l29.6-3.6z" className="st-star__shell" />
-            <rect x="0" y={100 - lv.fill * 100} width="100" height={lv.fill * 100} clipPath="url(#st-star-clip)" className="st-star__fluid" />
+        <div className="st-star" role="img" aria-label={`${lv.name}: ${total} unit progres, ${Math.round(lv.fill * 100)} persen menuju ${lv.next ? 'level berikutnya' : 'puncak'}${lv.next ? `, ${lv.next - total} lagi` : ''}`}>
+          <svg viewBox="0 0 100 100" width="140" height="140" aria-hidden="true" className="st-star__svg">
+            <defs><clipPath id="st-star-clip"><path d={STAR} /></clipPath></defs>
+            <path d={STAR} className="st-star__shell" />
+            <g clipPath="url(#st-star-clip)">
+              <g className="st-star__level" style={{ transform: `translateY(${y}px)` }}>
+                <path className="st-star__wave st-star__wave--back" d="M0 4 Q12.5 0 25 4 T50 4 T75 4 T100 4 T125 4 T150 4 T175 4 T200 4 V120 H0 Z" />
+                <path className="st-star__wave" d="M0 4 Q12.5 8 25 4 T50 4 T75 4 T100 4 T125 4 T150 4 T175 4 T200 4 V120 H0 Z" />
+              </g>
+            </g>
+            <path d={STAR} className="st-star__glow" />
           </svg>
           <div className="st-stack--tight">
             <b className="st-big">{lv.name}</b>
-            <span className="st-muted">{total} unit progres{lv.next ? ` · ${lv.next - total} lagi menuju level berikutnya` : ' · level tertinggi'}</span>
-            <span className="st-small st-muted">{STAR_LEVELS.map(([n, a]) => `${n} ${a}+`).join(' · ')}</span>
+            <span className="st-muted">{total} unit progres · {Math.round(lv.fill * 100)}%{lv.next ? ` · ${lv.next - total} lagi menuju level berikutnya` : ' · level tertinggi'}</span>
+            <ol className="st-miles" aria-label="Milestone">{STAR_LEVELS.map(([n, a]) => <li key={n} className={total >= a ? 'is-on' : ''}><I.star size={12} />{n} <small>{a}+</small></li>)}</ol>
+            {s.data && <span className="st-small">{s.data.path.state === 'OK' && s.data.path.streak_weeks > 0 ? <><b>{s.data.path.streak_weeks} minggu</b> check-in Discover My Path tepat waktu</> : <span className="st-muted">Streak check-in dimulai setelah kamu mengirim Discover My Path tepat waktu.</span>} <span className="st-muted">· streak tidak menambah Star</span></span>}
           </div>
         </div>
       </Card>
       <Card title="Riwayat">
-        <Loaded state={s} empty={(d) => (d.length ? null : <Empty title="Belum ada aktivitas" icon={I.star}>Progres bertambah dari pembelian e-book terverifikasi (+10), kehadiran webinar terverifikasi (+25), lulus asesmen webinar (+60), dan lulus esai e-book (+50).</Empty>)}>
-          {(d) => <ul className="st-list">{d.map((e) => <li key={e.id}><span><b>{STAR_CODE[e.code] ?? e.code}</b><small>{e.source_ref} · {fmtDate(e.created_at)}</small></span><b className="st-mono">{e.units > 0 ? `+${e.units}` : e.units}</b></li>)}</ul>}
+        <Loaded state={s} empty={(d) => (d.ev.length ? null : <Empty title="Belum ada aktivitas" icon={I.star}>Progres bertambah dari pembelian e-book terverifikasi (+10), kehadiran webinar terverifikasi (+25), lulus asesmen webinar (+60), dan lulus esai e-book (+50). Pembelian tanpa asesmen hanya progres kecil, bukan nilai kompetensi.</Empty>)}>
+          {(d) => <ul className="st-list">{d.ev.map((e) => <li key={e.id}><span><b>{STAR_CODE[e.code] ?? e.code}</b><small>{e.source_ref} · {fmtDate(e.created_at)}</small></span><b className="st-mono">{e.units > 0 ? `+${e.units}` : e.units}</b></li>)}</ul>}
         </Loaded>
       </Card>
     </div>

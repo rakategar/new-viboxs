@@ -657,7 +657,36 @@ article.st-lead { cursor: default; }
 .st-star { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
 .st-star__shell { fill: color-mix(in oklab, var(--v-gold, #f5b800) 10%, transparent); stroke: var(--v-gold, #f5b800); stroke-width: 3; stroke-linejoin: round; }
 .st-star__fluid { fill: var(--v-gold, #f5b800); transition: y 900ms var(--ease), height 900ms var(--ease); }
-@media (prefers-reduced-motion: reduce) { .st-star__fluid { transition: none; } }
+/* v4 WP06: permukaan cairan emas — level naik (transisi), gelombang bergeser horizontal, glow ringan. */
+.st-star__svg { overflow: visible; }
+.st-star__level { transition: transform 1100ms var(--ease); }
+.st-star__wave { fill: var(--v-gold, #f5b800); animation: st-wave 5.5s linear infinite; }
+.st-star__wave--back { opacity: .45; animation-duration: 8s; animation-direction: reverse; }
+.st-star__glow { fill: none; stroke: color-mix(in oklab, var(--v-gold, #f5b800) 55%, transparent); stroke-width: 1.5; filter: drop-shadow(0 0 5px color-mix(in oklab, var(--v-gold, #f5b800) 55%, transparent)); animation: st-glow 3.2s ease-in-out infinite; }
+@keyframes st-wave { from { transform: translateX(0); } to { transform: translateX(-100px); } }
+@keyframes st-glow { 50% { opacity: .35; } }
+.st-miles { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; padding: 0; }
+.st-miles li { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px; font-size: 12px; border: 1px solid var(--v-line); color: var(--v-muted); }
+.st-miles li.is-on { color: var(--v-gold); border-color: color-mix(in oklab, var(--v-gold) 45%, transparent); background: color-mix(in oklab, var(--v-gold) 8%, transparent); }
+@media (prefers-reduced-motion: reduce) { .st-star__fluid, .st-star__level { transition: none; } .st-star__wave, .st-star__glow { animation: none; } }
+/* Discover My Path */
+.st-dprog { display: grid; gap: 6px; margin: 4px 0 8px; }
+.st-dprog > span { height: 6px; border-radius: 999px; background: var(--v-surface-2); overflow: hidden; position: relative; }
+.st-dprog > span::after { content: ''; position: absolute; inset: 0; transform-origin: left; transform: scaleX(var(--p, 0)); background: var(--v-accent); transition: transform 400ms var(--ease); }
+.st-dq { display: grid; gap: 6px; padding: 14px 0; border-top: 1px solid var(--v-line); }
+.st-dq__q { display: flex; gap: 10px; align-items: baseline; }
+.st-dq__q .st-mono { color: var(--v-accent); }
+.st-dq textarea { width: 100%; min-height: 104px; resize: vertical; font: inherit; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--v-line); background: var(--v-surface); color: inherit; }
+.st-dq textarea:focus-visible { outline: 2px solid var(--v-accent); outline-offset: 1px; }
+.st-dq textarea[aria-invalid] { border-color: var(--v-danger); }
+/* Competency report */
+.st-report { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.st-report > li { display: grid; gap: 8px; padding: 14px 0; border-top: 1px solid var(--v-line); }
+.st-report > li:first-child { border-top: 0; }
+.st-kvs { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; font-size: 13px; }
+.st-kvs dt { color: var(--v-muted); }
+.st-kvs dd { margin: 0; }
+@media (max-width: 560px) { .st-kvs { grid-template-columns: 1fr; } .st-kvs dd { margin-bottom: 6px; } }
 
 /* ---------- MFA ---------- */
 .st-mfa { display: grid; gap: 12px; width: min(360px, calc(100vw - 32px)); padding: 28px 24px; border-radius: var(--st-r-lg); border: 1px solid var(--v-line-strong); background: var(--v-surface, var(--v-bg)); text-align: left; }

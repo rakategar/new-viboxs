@@ -1,8 +1,8 @@
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { useLoad } from '../lib/hooks';
-import { ROLE, ENTITY, ago, rupiah, PROG_STATUS, BUSINESS_ROLES } from '../lib/labels';
-import { sb, must, type Audit, type Notification, type Payable, type ProgramDraft, type LearnerProfile } from '../lib/sb';
+import { ROLE, ENTITY, ago, fmtDate, rupiah, PROG_STATUS, BUSINESS_ROLES } from '../lib/labels';
+import { sb, must, type Audit, type Notification, type Payable, type ProgramDraft, rpc, type MyPath } from '../lib/sb';
 import { PendingInvites } from './Invites';
 import { Badge, Card, ComingSoon, Empty, I, Loaded, PageHead, Stat, StatusBadge } from '../ui/kit';
 
@@ -145,17 +145,18 @@ function TrainerHome() {
 
 /* ---------------- Learner ---------------- */
 function LearnerHome() {
-  const { me } = useAuth();
   const s = useLoad(async () => {
-    const lp = await must(sb.from('st_learner_profiles').select('*').eq('person_id', me!.profile.id).maybeSingle()) as LearnerProfile | null;
-    return { lp };
+    return { path: await rpc<MyPath>('st_my_path') };
   });
+  const p = s.data?.path;
   return (
     <>
       <div className="st-grid3">
-        <Card title="Asesmen awal" className="st-card--cta">
-          {s.data?.lp ? <p>Tujuan Anda: <b>{s.data.lp.goal}</b>. Diperbarui {ago(s.data.lp.updated_at)}.</p> : <p className="st-muted">Belum diisi. 2–3 menit, berbasis aturan yang bisa dijelaskan.</p>}
-          <Link to={s.data?.lp ? '/learn/recommendations' : '/learn/assessment'} className="st-btn st-btn--primary st-btn--sm">{s.data?.lp ? 'Lihat rekomendasi' : 'Mulai asesmen'}<I.arrow size={14} /></Link>
+        <Card title="Discover My Path" className="st-card--cta">
+          {!p || p.state === 'DISCOVERY_REQUIRED' ? <p className="st-muted">Belum diisi. Enam pertanyaan terbuka tentang pekerjaan, tujuan, dan hambatanmu.</p>
+            : p.state === 'PATH_REFRESH_REQUIRED' ? <p><b>Perbarui Discover My Path.</b> Check-in mingguan terlewat; program yang sudah kamu miliki tetap bisa diakses.</p>
+            : <p>Versi {p.version} · dikirim {ago(p.submitted_at!)}. Check-in berikutnya {fmtDate(p.next_due_at!, false)}{p.streak_weeks > 1 ? ` · ${p.streak_weeks} minggu beruntun` : ''}.</p>}
+          <Link to={p?.state === 'OK' ? '/learn/recommendations' : '/learn/discover'} className="st-btn st-btn--primary st-btn--sm">{p?.state === 'OK' ? 'Lihat rekomendasi' : p?.state === 'PATH_REFRESH_REQUIRED' ? 'Perbarui sekarang' : 'Mulai Discover My Path'}<I.arrow size={14} /></Link>
         </Card>
         <Card title="Star & Token">
           <p className="st-muted st-small">Star Ranking naik dari assessment yang terverifikasi. Token reward dicatat di ledger, tetapi belum bisa ditukar sampai disetujui Legal &amp; Finance.</p>

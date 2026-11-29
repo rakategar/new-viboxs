@@ -101,6 +101,15 @@ function render(r: Row): Mail | null {
       cta: { label: 'Lihat di Studio', url: `${STUDIO_ORIGIN}${link}` },
     };
   }
+  // v4 §15 pengingat Discover My Path (hanya diantre bila flag discovery_reminder_email ON).
+  if (r.topic === 'discovery.refresh') {
+    return {
+      subject: 'Saatnya memperbarui arah belajarmu',
+      paras: [hello, '<b>Saatnya memperbarui arah belajarmu.</b> Apa yang berubah dalam pekerjaan, kemampuan, atau tujuanmu minggu ini?',
+        'Tulis pembaruan singkat di Discover My Path agar rekomendasi berikutnya tetap relevan. Produk berbayar yang sudah kamu miliki tetap bisa diakses.'],
+      cta: { label: 'Perbarui Discover My Path', url: `${STUDIO_ORIGIN}/learn/discover` },
+    };
+  }
   return null;
 }
 

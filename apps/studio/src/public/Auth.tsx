@@ -225,7 +225,7 @@ export function Register() {
         <div className="au__done">
           <span className="au__check"><I.check size={28} /></span>
           <p>Akun Anda hanya memiliki akses <b>EDU Learner</b>. Jalur profesional (Ranger, Trainer, OPC) tetap melalui aplikasi terpisah dan seleksi Commander.</p>
-          <button type="button" className="st-btn st-btn--primary st-btn--block" onClick={() => nav('/learn/assessment')}>Mulai asesmen awal</button>
+          <button type="button" className="st-btn st-btn--primary st-btn--block" onClick={() => nav('/learn/discover')}>Mulai Discover My Path</button>
           <button type="button" className="st-btn st-btn--ghost st-btn--block" onClick={() => nav('/workspace')}>Lihat My Learning</button>
         </div>
       </AuthFrame>
