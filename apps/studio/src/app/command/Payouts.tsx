@@ -3,9 +3,21 @@ import { useAction, useLoad } from '../../lib/hooks';
 import { PAY_STATUS, SCHEDULE, ago, fmtDate, rupiah } from '../../lib/labels';
 import { sb, must, rpc, sendOutbox, type Payable, type Payment } from '../../lib/sb';
 import { Area, Btn, Dialog, Empty, I, KV, Loaded, PageHead, Select, StatusBadge, Stat, Tabs, Text, useToast } from '../../ui/kit';
+import { Beneficiaries, FinanceStaff, PayoutQueue, PayoutSettingsCard, uploadProof } from './PayoutOps';
 
 /** CMD-07: liabilities → approve → catat transfer manual + bukti. Klik tombol ≠ uang terkirim. */
 export default function Payouts() {
+  const [sec, setSec] = useState<'payable' | 'queue' | 'accounts' | 'settings'>('payable');
+  return (
+    <div className="st-page-in">
+      <PageHead eyebrow="CMD-07 · Finance & Payouts" title="Payable & payout" desc="Disetujui ≠ dibayar. Lunas hanya setelah konfirmasi provider (Midtrans Iris) atau transfer manual dengan bukti. Payout otomatis OFF sampai diaktifkan di Pengaturan." />
+      <Tabs label="Bagian" value={sec} onChange={setSec} tabs={[['payable', 'Payable'], ['queue', 'Antrean payout'], ['accounts', 'Rekening penerima'], ['settings', 'Pengaturan']]} />
+      {sec === 'payable' ? <PayableList /> : sec === 'queue' ? <PayoutQueue /> : sec === 'accounts' ? <Beneficiaries /> : <><PayoutSettingsCard /><FinanceStaff /></>}
+    </div>
+  );
+}
+
+function PayableList() {
   const toast = useToast();
   const [tab, setTab] = useState<'pending' | 'approved' | 'done'>('pending');
   const [sel, setSel] = useState<(Payable & { name: string; paid: number; payments: Payment[] }) | null>(null);
@@ -25,8 +37,7 @@ export default function Payouts() {
   const list = useMemo(() => (s.data ?? []).filter((x) => G[tab].includes(x.status)), [s.data, tab]); // eslint-disable-line react-hooks/exhaustive-deps
   const sum = (st: string[]) => (s.data ?? []).filter((x) => st.includes(x.status)).reduce((a, x) => a + Number(x.amount) - x.paid, 0);
   return (
-    <div className="st-page-in">
-      <PageHead eyebrow="CMD-07 · Earnings & Payout Review" title="Payable & payout" desc="Disetujui ≠ dibayar. Status lunas hanya setelah transfer dicatat dengan referensi bukti. Payout otomatis belum aktif." />
+    <>
       <section className="st-stats st-stats--3">
         <Stat label="Menunggu approval" value={s.data ? Math.round(sum(['pending_approval'])) : null} hint="Belum disetujui" tone="warn" fmt={rupiah} />
         <Stat label="Disetujui, belum ditransfer" value={s.data ? Math.round(sum(['approved', 'partially_paid'])) : null} hint="Sisa kewajiban" tone="gold" fmt={rupiah} />
@@ -50,7 +61,7 @@ export default function Payouts() {
         )}
       </Loaded>
       {sel && <PayDialog p={sel} onClose={() => setSel(null)} onDone={(m) => { toast(m); setSel(null); s.reload(); }} />}
-    </div>
+    </>
   );
 }
 
@@ -66,6 +77,8 @@ function PayDialog({ p, onClose, onDone }: { p: Payable & { name: string; paid: 
   const decide = (ok: boolean) => run(ok ? 'a' : 'r', () => rpc('st_payable_decide', { p_id: p.id, p_approve: ok, p_note: note || null }), () => onDone(ok ? 'Payable disetujui — status belum dibayar sampai transfer dicatat.' : 'Payable ditolak dengan alasan.'), (e) => toast(e, 'err'));
   // Bukti transfer (v4 WP03): bucket privat st-proofs/payments/<payable>/…, hanya Commander/Finance; file tidak bisa ditimpa;
   // hash SHA-256 + versi dicatat (V4-BP-005). Penerima hanya melihat status, nominal, tanggal & referensi tersamar.
+  const queue = () => run('q', () => rpc('st_payout_request', { p_payable: p.id, p_amount: Number(amount), p_note: note || null }),
+    () => onDone('Payout diajukan ke antrean — menunggu persetujuan Finance (orang lain) dan 7 gate.'), (e) => toast(e, 'err'));
   const record = () => run('pay', async () => {
     const rest = Number(p.amount) - p.paid;
     if (!(Number(amount) > 0) || Number(amount) > rest) throw new Error(`Nominal harus 1–${rest}.`);
@@ -93,24 +106,13 @@ function PayDialog({ p, onClose, onDone }: { p: Payable & { name: string; paid: 
             <Text label="Referensi / bukti transfer" value={ref} onChange={setRef} wide placeholder="mis. nomor referensi bank" hint="Jangan tempel nomor rekening lengkap. Pembayaran sebagian didukung." />
             <Select label="Metode" value={method} onChange={setMethod} options={[['bank_transfer', 'Transfer bank'], ['ewallet', 'E-wallet'], ['other', 'Lainnya']]} />
             <div className="st-field"><label htmlFor="pf">Bukti transfer (gambar/PDF, ≤5 MB)</label><input id="pf" type="file" accept="image/png,image/jpeg,image/webp,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /><small className="st-muted">Bukti hanya untuk Commander/Finance; penerima tidak dapat melihat atau mengunduh. File tidak bisa ditimpa — koreksi disimpan sebagai versi baru.</small></div>
-            <div className="st-form__act"><Btn kind="primary" onClick={record} busy={busy === 'pay'}>Catat transfer</Btn></div>
+            <div className="st-form__act"><Btn onClick={queue} busy={busy === 'q'}><I.wallet size={16} />Ajukan payout (antrean)</Btn><Btn kind="primary" onClick={record} busy={busy === 'pay'}>Catat transfer manual</Btn></div>
+            <p className="st-hint">“Ajukan payout” memakai nominal di atas: dikirim otomatis lewat Iris bila semua gate lolos, selain itu menjadi Manual Processing.</p>
           </div>
         )}
       </div>
     </Dialog>
   );
-}
-
-const sha256 = async (f: File) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await f.arrayBuffer())), (b) => b.toString(16).padStart(2, '0')).join('');
-
-async function uploadProof(payable: string, file: File) {
-  if (file.size > 5 * 1024 * 1024) throw new Error('Bukti maksimal 5 MB.');
-  if (!['image/png', 'image/jpeg', 'image/webp', 'application/pdf'].includes(file.type)) throw new Error('Bukti harus PNG, JPG, WebP, atau PDF.');
-  const hash = await sha256(file);
-  const path = `payments/${payable}/${Date.now()}-${hash.slice(0, 12)}-${file.name.replace(/[^\w.-]+/g, '_').slice(-60)}`;
-  const { error } = await sb.storage.from('st-proofs').upload(path, file, { contentType: file.type, upsert: false });
-  if (error) throw new Error(error.message);
-  return { path, hash };
 }
 
 /** Satu transfer: lihat bukti (tautan 60 detik, hanya Commander/Finance) atau simpan versi bukti baru dengan alasan. */

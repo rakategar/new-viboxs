@@ -36,6 +36,19 @@ export interface Deliverable { id: string; mission_id: string; ranger_id: string
 export interface Payable { id: string; beneficiary_id: string; source_type: string; source_id: string | null; label: string; amount: number; currency: string; schedule: string | null; status: string; note: string | null; approved_at: string | null; created_at: string }
 export interface Payment { id: string; payable_id: string; amount: number; reference: string; paid_at: string; created_at: string; method: string | null; proof_path: string | null; proof_version?: number; proof_uploaded_at?: string | null }
 /** Tampilan penerima (v4 WP03): tanpa path/hash bukti bank. */
+export interface MyBeneficiary { id: string; holder_name: string; bank_code: string; bank_name: string; account_masked: string; kind: 'personal' | 'organization'; has_tax_id: boolean;
+  verify_status: 'unverified' | 'pending' | 'verified' | 'failed'; verify_source: 'provider' | 'manual' | null; provider_account_name: string | null; verify_note: string | null;
+  verified_at: string | null; hold_until: string | null; changed_at: string; version: number }
+export interface PayoutSummary { agreed: number; earned: number; payable: number; payout_pending: number; paid: number; reversal: number;
+  payouts: { id: string; label: string; amount: number; created_at: string; settled_at: string | null; status: 'QUEUED' | 'PROCESSING' | 'MANUAL' | 'PAID' | 'DELAYED' }[] }
+export interface Payout { id: string; payable_id: string; person_id: string; beneficiary_id: string | null; beneficiary_version: number | null; amount: number;
+  status: 'QUEUED' | 'PAYOUT_PROCESSING' | 'PAID' | 'PAYOUT_FAILED' | 'MANUAL_PROCESSING' | 'CANCELLED'; provider: string; provider_ref: string | null; provider_status: string | null;
+  idem_key: string; attempts: number; last_error: string | null; manual_reason: string | null; note: string | null; frozen: boolean; approved_by_commander: string | null;
+  approved_by_finance: string | null; finance_approved_at: string | null; dispatched_at: string | null; settled_at: string | null; created_at: string }
+export interface BeneficiaryAdmin { id: string; person_id: string; name: string; email: string | null; holder_name: string; bank_code: string; bank_name: string; account_masked: string;
+  kind: string; verify_status: string; verify_source: string | null; provider_account_name: string | null; verify_note: string | null; verified_at: string | null; hold_until: string | null;
+  changed_at: string; version: number; shared_with: number }
+export interface PayoutGate { gate: string; label: string; ok: boolean; note?: string | null }
 export interface MyPayment { id: string; payable_id: string; amount: number; reference_masked: string; paid_at: string; method: string | null; status: 'PAID' }
 export interface Message { id: string; thread_type: string; thread_id: string; ranger_id: string | null; author_id: string; author_name: string | null; acting_as: string | null; body: string; created_at: string }
 export interface ProgramDraft {
@@ -74,7 +87,7 @@ export function errMsg(e: unknown): string {
   if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'Koneksi terputus. Periksa internet lalu coba lagi.';
   if (/duplicate key/i.test(m)) return 'Data yang sama sudah ada.';
   if (/violates check constraint/i.test(m)) return 'Ada isian yang formatnya belum sesuai.';
-  return m.replace(/^.*?ERROR:\s*/, '').replace(/^PATH_REFRESH_REQUIRED:\s*/, '');
+  return m.replace(/^.*?ERROR:\s*/, '').replace(/^(PATH_REFRESH_REQUIRED|MFA_REQUIRED):\s*/, '');
 }
 
 /** Panggil RPC, lempar Error dengan pesan aman. */

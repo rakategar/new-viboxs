@@ -27,6 +27,7 @@ const AuditLog = lazy(() => import('./app/command/Audit'));
 const RangerList = lazy(() => import('./app/ranger/RangerList'));
 const RangerMission = lazy(() => import('./app/ranger/RangerMission'));
 const Earnings = lazy(() => import('./app/ranger/Earnings'));
+const PayoutSettings = lazy(() => import('./app/ranger/Bank'));
 const Programs = lazy(() => import('./app/creator/Programs'));
 const DiscoverPath = lazy(() => import('./app/learn/Discover'));
 const Recommendations = lazy(() => import('./app/learn/Recommendations'));
@@ -115,6 +116,7 @@ export default function App() {
           <Route path="/notifications" element={<Notifications />} />
           <Route path="/settings/profile" element={<Settings />} />
           <Route path="/settings/privacy" element={<Settings />} />
+          <Route path="/settings/payout" element={<Need roles={['ranger', 'trainer', 'opc_founder']}><PayoutSettings /></Need>} />
           <Route path="/soon" element={<Soon />} />
 
           <Route path="/command/applications" element={<Need roles={CMD}><Applications /></Need>} />

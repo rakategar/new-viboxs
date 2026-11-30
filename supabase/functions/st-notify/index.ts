@@ -110,6 +110,17 @@ function render(r: Row): Mail | null {
       cta: { label: 'Perbarui Discover My Path', url: `${STUDIO_ORIGIN}/learn/discover` },
     };
   }
+  // v4 WP07 notifikasi keamanan: rekening payout ditambah/diubah. Hanya nomor tersamar; tanpa tautan login otomatis.
+  if (r.topic === 'security.bank_changed') {
+    const hold = typeof p.hold_until === 'string' ? new Date(p.hold_until).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short' }) : '';
+    return {
+      subject: p.first === true ? 'Rekening payout ditambahkan' : 'Rekening payout VIBOXS diubah',
+      paras: [hello, `Rekening payout di akun VIBOXS Studio-mu ${p.first === true ? 'ditambahkan' : 'diubah'}: <b>${esc(String(p.bank ?? ''))} ${esc(String(p.masked ?? ''))}</b>.`,
+        hold ? `Demi keamanan, payout ditahan sampai ${esc(hold)} WIB.` : '',
+        'Bila bukan kamu yang mengubahnya, segera ganti kata sandi dan hubungi admin@viboxs.com. Tim VIBOXS tidak pernah meminta kata sandi atau kode OTP.'].filter(Boolean),
+      cta: { label: 'Periksa rekening payout', url: `${STUDIO_ORIGIN}/settings/payout` },
+    };
+  }
   return null;
 }
 
