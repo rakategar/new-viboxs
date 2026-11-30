@@ -1,5 +1,6 @@
 -- v4 WP07 — rekening bank terenkripsi + kerangka payout otomatis (QA V4-BP-001..004, V4-FA-004..012, TOK-022/RAN-010 makna baru).
 -- Satu transaksi lalu ROLLBACK. Dijalankan setelah migrasi 20261130a.
+-- Hasil 2026-11-30 (produksi setelah 20261130a+b, rollback): 48/48. Kasus V4-FA-009 awalnya gagal karena Finance (FINANCE_APPROVE) tak bisa melihat st_payouts → diperbaiki di 20261130b.
 begin;
 create temp table _r (t text, ok boolean, info text) on commit drop;
 grant all on _r to authenticated, anon, service_role;

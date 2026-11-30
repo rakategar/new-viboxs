@@ -115,8 +115,8 @@ Do these checks with the demo accounts (credentials are in the internal RAHASIA 
 - Cron baru `st-discovery-reminders` 01:00 UTC (08:00 WIB), dedupe per (orang, tanggal jatuh tempo).
 - Dampak data nyata: 3 learner lama berstatus DISCOVERY_REQUIRED (harus menulis 6 narasi sekali untuk rekomendasi personal); akses program tidak berubah.
 
-## WP07 — Rekening bank + kerangka payout Midtrans Iris (MENUNGGU PERSETUJUAN TERAPKAN)
-- Migrasi `20261130a_beneficiary_payout.sql`. Dry-run produksi 42/48: 6 sisanya gagal karena pola tes membaca snapshot statement yang sama, bukan bug migrasi. Tes sudah dipisah (`supabase/tests/v4_beneficiary_payout.sql`) dan dijalankan ulang setelah diterapkan.
+## WP07 — Rekening bank + kerangka payout Midtrans Iris (DITERAPKAN 30 Nov 2026)
+- Migrasi `20261130a` + `20261130b` (Finance approver bisa melihat antrean) + `20261130c` (helper internal ditutup dari klien) diterapkan. Tes `v4_beneficiary_payout.sql` 48/48 (rollback). Edge: payout-dispatch v1, payout-webhook v1, st-notify v4.
 - Edge function baru: `payout-dispatch`, `payout-webhook` (keduanya `verify_jwt=false`, cek auth sendiri). `st-notify` + template `security.bank_changed`.
 - Flag `automatic_payouts` OFF; provider `none`; budget 0. Cron `st-payout-dispatch` tiap 10 menit, hanya saat flag ON dan ada pekerjaan.
 - Tindakan user: lihat `TINDAKAN_ANDA.md` bagian C.

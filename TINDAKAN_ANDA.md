@@ -69,4 +69,4 @@ Kerangka sudah dibangun dengan flag `automatic_payouts` **OFF**.
 
 ## E. Persetujuan teknis yang menunggu Anda (di chat)
 
-- **Menerapkan migrasi WP07 ke produksi.** File `supabase/migrations/20261130a_beneficiary_payout.sql`. Tool database saya memblokir migrasi produksi tanpa persetujuan eksplisit Anda per migrasi.
+- (Selesai 30 Nov) Migrasi WP07 sudah diterapkan.
