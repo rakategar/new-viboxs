@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { ORIGIN } from '@viboxs/shared/ecosystem';
 import { useAuth } from '../lib/auth';
-import { ROLE, BUSINESS_ROLES } from '../lib/labels';
+import { ROLE, BUSINESS_ROLES, B2B_PATHS } from '../lib/labels';
+import { useB2B } from '../lib/hooks';
 import { sb, type Notification, type Role } from '../lib/sb';
 import { I, ToastHost, useToast, Badge, ThemeToggle } from '../ui/kit';
 
@@ -62,6 +63,9 @@ const NAV: Record<Role, NavItem[]> = {
     { to: '/company/pipeline', label: 'Pipeline hiring', icon: I.users },
     { to: '/company/services', label: 'Ajukan proyek', icon: I.lead },
     { to: '/company/training', label: 'In-house Training · Segera', icon: I.book },
+    { to: '/business/profile', label: 'Profil kolaborasi bisnis', icon: I.user },
+    { to: '/connect/discover', label: 'Business Collaborations', icon: I.compass },
+    { to: '/connect/requests', label: 'Permintaan & workspace', icon: I.chat },
   ],
   opc_founder: [], business_partner: [], collaborator: [],
 };
@@ -95,7 +99,9 @@ function ShellIn({ children }: { children: ReactNode }) {
   useEffect(() => { setOpen(false); setRoleOpen(false); }, [loc.pathname]);
 
   const role = me!.active_role;
-  const items = role ? NAV[role] : [];
+  // v4 WP08: menu VIBOXS Connect hanya tampil bila server membuka konteks B2B (flag + grant B2B_COLLABORATION).
+  const b2b = useB2B(role);
+  const items = (role ? NAV[role] : []).filter((n) => role === 'commander' || b2b.open || !B2B_PATHS.some((p) => n.to.startsWith(p)));
 
   const countUnread = useCallback(async () => {
     const { count } = await sb.from('st_notifications').select('id', { count: 'exact', head: true }).is('read_at', null);

@@ -3,7 +3,8 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { applySeo } from '@viboxs/shared/seo';
 import { STUDIO_ORIGIN } from '@viboxs/shared/ecosystem';
 import { useAuth } from './lib/auth';
-import { ROLE, BUSINESS_ROLES } from './lib/labels';
+import { ROLE, B2B_ROLES } from './lib/labels';
+import { useB2B } from './lib/hooks';
 import type { Role } from './lib/sb';
 import { Btn, Empty, I } from './ui/kit';
 import Landing from './public/Landing';
@@ -71,15 +72,32 @@ function Need({ roles, children }: { roles: Role[]; children: ReactNode }) {
     <div className="st-page-in">
       <Empty title="Halaman ini tidak tersedia untuk peran yang sedang aktif" icon={I.lock}>
         <p>Dibutuhkan peran: {roles.map((r) => ROLE[r].label).join(' / ')}.{' '}
-          {roles.includes('ranger') || !BUSINESS_ROLES.some((b) => roles.includes(b)) ? '' : 'Peran Ranger tidak membuka VIBOXS Connect.'}</p>
+          {roles.includes('ranger') || !B2B_ROLES.some((b) => roles.includes(b)) ? '' : 'Peran Ranger tidak membuka VIBOXS Connect.'}</p>
         {can.length > 0 && <Btn kind="primary" onClick={() => switchRole(can[0])}>Ganti ke {ROLE[can[0]].label}</Btn>}
       </Empty>
     </div>
   );
 }
 
+/** V4-RM-005/007: VIBOXS Connect & profil bisnis — peran sah + grant B2B_COLLABORATION + flag. Server menolak juga (RLS st_business_ctx). */
+function NeedB2B({ children }: { children: ReactNode }) {
+  const { me } = useAuth();
+  const role = me?.active_role;
+  const b2b = useB2B(role);
+  if (role === 'commander' || b2b.open) return <>{children}</>;
+  if (!b2b.ready) return <div className="st-page-in"><div className="st-skel" role="status" aria-label="Memuat…"><span /><span /><span /></div></div>;
+  return (
+    <div className="st-page-in">
+      <Empty title="Kolaborasi bisnis belum dibuka untuk akun ini" icon={I.lock}>
+        <p>VIBOXS Connect sedang ditutup untuk QA. Setelah dibuka, fitur ini hanya untuk Company Partner terverifikasi (atau OPC Founder / EDU Contributor) yang diberi izin Kolaborasi Bisnis oleh Commander.
+          Peran Business Partner dan Business Collaborator lama sudah digabung ke Company Partner; data kolaborasi lama Anda tetap tersimpan.</p>
+      </Empty>
+    </div>
+  );
+}
+
 const CMD: Role[] = ['commander'];
-const BIZ: Role[] = [...BUSINESS_ROLES, 'trainer'];
+const BIZ: Role[] = B2B_ROLES;
 
 export default function App() {
   const { pathname } = useLocation();
@@ -166,11 +184,11 @@ export default function App() {
           <Route path="/company/training" element={<Need roles={['company_partner']}><InhouseTraining /></Need>} />
           <Route path="/showcase" element={<Need roles={['ranger', 'opc_founder']}><ShowcaseProfile /></Need>} />
 
-          <Route path="/business/profile" element={<Need roles={BIZ}><OrgProfile /></Need>} />
-          <Route path="/business/products" element={<Need roles={BUSINESS_ROLES}><Products /></Need>} />
-          <Route path="/connect/discover" element={<Need roles={BIZ}><Discover /></Need>} />
-          <Route path="/connect/requests" element={<Need roles={BIZ}><Requests /></Need>} />
-          <Route path="/connect/workspaces/:id" element={<Need roles={BIZ}><WorkspaceRoom /></Need>} />
+          <Route path="/business/profile" element={<Need roles={BIZ}><NeedB2B><OrgProfile /></NeedB2B></Need>} />
+          <Route path="/business/products" element={<Need roles={BIZ}><NeedB2B><Products /></NeedB2B></Need>} />
+          <Route path="/connect/discover" element={<Need roles={BIZ}><NeedB2B><Discover /></NeedB2B></Need>} />
+          <Route path="/connect/requests" element={<Need roles={BIZ}><NeedB2B><Requests /></NeedB2B></Need>} />
+          <Route path="/connect/workspaces/:id" element={<Need roles={BIZ}><NeedB2B><WorkspaceRoom /></NeedB2B></Need>} />
 
           <Route path="*" element={<div className="st-page-in"><Empty title="Halaman tidak ditemukan" icon={I.compass}><a href="/workspace">Kembali ke ringkasan</a></Empty></div>} />
         </Routes>

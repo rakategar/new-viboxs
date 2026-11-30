@@ -65,8 +65,9 @@ Kerangka sudah dibangun dengan flag `automatic_payouts` **OFF**.
 | D4 | Sign-off Legal & Finance untuk penukaran token. | `token_redemption_enabled` tetap OFF. |
 | D5 | HPP/harga CV Premium (WP09) dari Finance. | `paid_cv_checkout` tetap OFF sampai ada angka. |
 | D6 | Setujui email pengingat Discover My Path. | `discovery_reminder_email` OFF; sekarang hanya pengingat in-app. |
-| D7 | Data lama: 2 pendaftaran Company di `submissions` (VBX-78PRZ4, VBX-U4Z36V) dan undangan collaborator pending. Putuskan: proses atau abaikan. | Ditinjau di WP08. |
+| D7 | Data lama: 2 pendaftaran Company di `submissions` (VBX-78PRZ4, VBX-U4Z36V), 1 akun Business Partner lama, dan 1 undangan collaborator pending. Setelah WP08 diterapkan, putuskan per akun di Studio → OPC & Connect → **Migrasi peran** (minta daftar perusahaan, beri izin Kolaborasi Bisnis, atau tandai selesai). | Tanpa keputusan, akun Business Partner lama tidak punya peran aktif. |
 
 ## E. Persetujuan teknis yang menunggu Anda (di chat)
 
 - (Selesai 30 Nov) Migrasi WP07 sudah diterapkan.
+- **Menunggu:** izin menerapkan migrasi WP08 (`20261130d_company_partner_merge.sql`) — mengubah peran 1 akun nyata (Business Partner → antrean tinjau) dan mematikan VIBOXS Connect.

@@ -123,8 +123,15 @@ export function Soon() {
 
 export function NoRole() {
   const { me, signOut } = useAuth();
+  // v4 WP08: pemegang peran lama (Business Partner/Collaborator) diberi tahu bahwa aksesnya sedang ditinjau.
+  const mig = useLoad(() => rpc<{ old_role: string; action: string; review_status: string } | null>('st_my_role_migration'));
   return (
     <div className="st-page-in">
+      {mig.data && mig.data.action !== 'mapped_company_partner' && mig.data.review_status === 'open' && (
+        <div className="st-alert st-alert--info" role="status">
+          <b>Peran Business Partner/Collaborator sudah digabung ke Company Partner.</b> Akses Anda sedang ditinjau Commander. Bila Anda mewakili perusahaan, daftarkan perusahaan agar bisa diverifikasi; data kolaborasi lama tetap tersimpan.
+        </div>
+      )}
       <Empty title="Akun ini belum memiliki peran aktif" icon={I.key}>
         <p>Masuk sebagai <b>{me?.profile.email}</b>. Akses profesional diberikan lewat undangan Commander; peran yang dicabut atau ditangguhkan tidak lagi tampil.</p>
         <div className="st-row">

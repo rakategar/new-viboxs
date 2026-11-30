@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { sb } from './sb';
 
 type LoadState<T> = { data: T | null; error: string; loading: boolean; reload: () => Promise<void>; setData: (v: T | null) => void };
 
@@ -57,4 +58,14 @@ export function useCountUp(target: number, ms = 900) {
     return () => cancelAnimationFrame(raf);
   }, [target, ms]);
   return v;
+}
+
+/** v4 WP08: VIBOXS Connect terbuka? Sumber kebenaran = st_business_ctx() di server (flag + grant B2B + peran aktif). */
+export function useB2B(activeRole: string | null | undefined) {
+  const s = useLoad(async () => {
+    const { data, error } = await sb.rpc('st_business_ctx');
+    if (error) throw error;
+    return data === true;
+  }, [activeRole]);
+  return { ready: !s.loading, open: s.data === true };
 }

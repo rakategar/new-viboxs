@@ -9,12 +9,17 @@ export const ROLE: Record<Role, { label: string; short: string; desc: string }> 
   trainer: { label: 'EDU Contributor', short: 'EDU', desc: 'Creator — draft program untuk EDU' },
   learner: { label: 'EDU Learner', short: 'LRN', desc: 'My Learning — asesmen, rekomendasi, poin' },
   opc_founder: { label: 'OPC Founder', short: 'OPC', desc: 'Profil usaha, produk, VIBOXS Connect' },
-  business_partner: { label: 'Business Partner', short: 'PTR', desc: 'Kerja sama B2B, VIBOXS Connect' },
-  collaborator: { label: 'Business Collaborator', short: 'COL', desc: 'Peluang & kolaborasi B2B' },
+  business_partner: { label: 'Business Partner (lama)', short: 'PTR', desc: 'Digabung ke Company Partner' },
+  collaborator: { label: 'Business Collaborator (lama)', short: 'COL', desc: 'Digabung ke Company Partner' },
   company_partner: { label: 'Company Partner', short: 'CMP', desc: 'Company Workspace — hiring opt-in & Services' },
 };
 
-export const BUSINESS_ROLES: Role[] = ['opc_founder', 'business_partner', 'collaborator'];
+/** v4 WP08: peran lama yang digabung ke Company Partner — hanya untuk menampilkan data lama. */
+export const LEGACY_ROLES: Role[] = ['business_partner', 'collaborator'];
+export const BUSINESS_ROLES: Role[] = ['opc_founder'];
+/** Peran yang bisa memakai VIBOXS Connect — tetap butuh grant B2B_COLLABORATION + flag (diperiksa server). */
+export const B2B_ROLES: Role[] = ['company_partner', 'opc_founder', 'trainer'];
+export const B2B_PATHS = ['/connect', '/business'];
 
 export const APP_TYPE: Record<string, string> = {
   ranger: 'Ranger', trainer: 'EDU Contributor', opc_founder: 'OPC Founder', business_partner: 'Business Partner', collaborator: 'Business Collaborator',

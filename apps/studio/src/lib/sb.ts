@@ -168,3 +168,10 @@ export interface Showcase {
   company_id: string | null; logo_path: string | null; industry: string | null; website: string | null; display_order: number; brand_consent_at: string | null; consent_expiry: string | null;
 }
 export interface RangerStatus { person_id: string; origin: string; status: string; request_reason: string | null; requested_at: string | null; clearance_note: string | null; decided_at: string | null }
+
+/** v4 WP08 — antrean migrasi peran lama (st_role_migration_queue). */
+export type RoleMigrationItem = {
+  id: string; action: 'mapped_company_partner' | 'needs_org_verification' | 'invite_review'; reason: string | null; old_role: string;
+  review_status: 'open' | 'resolved' | 'rolled_back'; review_note: string | null; created_at: string; person_id: string | null;
+  name: string | null; email: string | null; roles: Role[]; company_status: string | null; b2b: boolean; invite_status: string | null;
+};

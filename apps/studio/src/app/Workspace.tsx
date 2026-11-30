@@ -1,6 +1,6 @@
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
-import { useLoad } from '../lib/hooks';
+import { useB2B, useLoad } from '../lib/hooks';
 import { ROLE, ENTITY, ago, fmtDate, rupiah, PROG_STATUS, BUSINESS_ROLES } from '../lib/labels';
 import { sb, must, type Audit, type Notification, type Payable, type ProgramDraft, rpc, type MyPath } from '../lib/sb';
 import { PendingInvites } from './Invites';
@@ -184,6 +184,13 @@ function LearnerHome() {
 
 /* ---------------- Bisnis ---------------- */
 function BusinessHome() {
+  const { me } = useAuth();
+  const b2b = useB2B(me?.active_role);
+  if (b2b.ready && !b2b.open) return <Empty title="VIBOXS Connect sedang ditutup" icon={I.lock}>Kolaborasi bisnis dibuka kembali setelah QA, hanya untuk akun yang diberi izin Kolaborasi Bisnis oleh Commander. Data Anda tetap tersimpan.</Empty>;
+  return <BusinessHomeOpen />;
+}
+
+function BusinessHomeOpen() {
   const nav = useNavigate();
   const s = useLoad(async () => {
     const orgs = await must(sb.from('st_orgs').select('id, name, visibility, verified_identity, verified_ownership, partner_contracted').eq('owner_id', (await sb.auth.getUser()).data.user!.id)) as { id: string; name: string; visibility: string; verified_identity: boolean; verified_ownership: boolean; partner_contracted: boolean }[];

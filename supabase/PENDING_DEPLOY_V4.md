@@ -120,3 +120,16 @@ Do these checks with the demo accounts (credentials are in the internal RAHASIA 
 - Edge function baru: `payout-dispatch`, `payout-webhook` (keduanya `verify_jwt=false`, cek auth sendiri). `st-notify` + template `security.bank_changed`.
 - Flag `automatic_payouts` OFF; provider `none`; budget 0. Cron `st-payout-dispatch` tiap 10 menit, hanya saat flag ON dan ada pekerjaan.
 - Tindakan user: lihat `TINDAKAN_ANDA.md` bagian C.
+
+## WP08 — Konsolidasi role COMPANY_PARTNER (MENUNGGU PERSETUJUAN)
+
+- Migrasi `20261130d_company_partner_merge.sql`:
+  - `st_role_migration_log` (snapshot + antrean Commander) dan `st_feature_grants` (`B2B_COLLABORATION`).
+  - `st_business_ctx()` kini = Commander, atau flag `b2b_connect_enabled` ON + grant B2B + peran aktif company_partner/opc_founder/trainer + bukan Ranger aktif. Peran lama tidak dikenali lagi.
+  - Peran lama tidak bisa diberikan: patch `st_issue_invite`, `st_apply`, `st_set_grant`, `st_accept_invite_by_id`.
+  - `st_role_migration_run('v4-wp08')`: hanya pemilik perusahaan VERIFIED/ACTIVE yang dipetakan. Selain itu masuk antrean. Grant lama di-suspend, tidak dihapus.
+  - Flag `b2b_connect_enabled` → OFF.
+  - Rollback: `select public.st_role_migration_rollback('v4-wp08');` (service role).
+- Dampak data nyata (dry-run 30 Nov): 0 dipetakan otomatis; 1 Business Partner → antrean "perlu verifikasi organisasi" (akun kehilangan akses Connect sampai ditinjau); 1 undangan collaborator pending → tidak bisa diterima, ditinjau Commander.
+- Tes: `supabase/tests/v4_role_merge.sql` (dry-run 36/37, satu kasus tes salah panggil sudah diperbaiki).
+- Frontend: menu & rute `/connect/*`, `/business/*` mengikuti `st_business_ctx()`; tab "Migrasi peran" di Commander → OPC & Connect; halaman tanpa peran memberi tahu peran lama sedang ditinjau; aplikasi Business Partner diganti tautan pendaftaran perusahaan.

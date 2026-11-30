@@ -4,7 +4,8 @@ import { ROLE, INVITE_STATUS, GRANT_STATUS, OUTBOX_STATUS, RANGER_STATUS, ago, f
 import { sb, must, rpc, sendOutbox, type Grant, type Invite, type OutboxRow, type Profile, type RangerStatus, type Role } from '../../lib/sb';
 import { Area, Badge, Btn, Check, Chips, Dialog, Empty, I, Loaded, PageHead, Select, StatusBadge, Tabs, Text, useToast } from '../../ui/kit';
 
-const PRO: Role[] = ['ranger', 'trainer', 'opc_founder', 'business_partner', 'collaborator'];
+// v4 WP08: Business Partner/Collaborator tidak lagi diberikan; Company Partner hanya lewat verifikasi perusahaan.
+const PRO: Role[] = ['ranger', 'trainer', 'opc_founder'];
 
 /** CMD-01: undangan sekali pakai + peran per orang (tambah / tangguhkan / cabut). */
 export default function People() {

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../../lib/auth';
 import { useAction, useLoad } from '../../lib/hooks';
 import { APP_STATUS, APP_TYPE, fmtDate } from '../../lib/labels';
@@ -9,7 +10,6 @@ const PATHS: [Application['type'], string, string][] = [
   ['ranger', 'Ranger', 'Mengerjakan misi proyek (web, desain, video, AI, konten) dengan fee per proyek.'],
   ['trainer', 'EDU Contributor', 'Menyusun webinar, workshop, atau e-book untuk EDU.'],
   ['opc_founder', 'OPC Founder', 'Menjalankan usaha sendiri dan ingin bergabung dengan jaringan bisnis.'],
-  ['business_partner', 'Business Partner', 'Kerja sama B2B dengan VIBOXS atau anggota jaringan.'],
 ];
 
 /** LRN-07: jalur profesional = aplikasi baru ke Commander. Tidak ada upgrade otomatis. */
@@ -46,6 +46,10 @@ export default function Apply() {
               <b>{t}</b><span>{d}</span><I.arrow size={16} />
             </button>
           ))}
+          {/* v4 WP08: Business Partner/Collaborator digabung ke Company Partner — lewat verifikasi perusahaan, bukan aplikasi peran. */}
+          <Link to="/company" className="st-pathcard" style={{ ['--i' as string]: PATHS.length }}>
+            <b>Company Partner</b><span>Mewakili perusahaan? Daftarkan perusahaan untuk diverifikasi (hiring, layanan, kolaborasi bisnis).</span><I.arrow size={16} />
+          </Link>
         </div>
       ) : (
         <Card title={`Aplikasi ${APP_TYPE[type]}`} actions={<Btn size="sm" kind="quiet" onClick={() => setType(null)}><I.back size={14} />Ganti jalur</Btn>}>
