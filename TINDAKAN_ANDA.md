@@ -70,4 +70,4 @@ Kerangka sudah dibangun dengan flag `automatic_payouts` **OFF**.
 ## E. Persetujuan teknis yang menunggu Anda (di chat)
 
 - (Selesai 30 Nov) Migrasi WP07 sudah diterapkan.
-- **Menunggu:** izin menerapkan migrasi WP08 (`20261130d_company_partner_merge.sql`) — mengubah peran 1 akun nyata (Business Partner → antrean tinjau) dan mematikan VIBOXS Connect.
+- (Selesai 30 Nov) Migrasi WP08 sudah diterapkan. Tinjau 2 item di OPC & Connect → Migrasi peran (lihat D7).

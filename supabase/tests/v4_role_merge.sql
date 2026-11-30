@@ -1,6 +1,7 @@
 -- v4 WP08 — konsolidasi business_partner + collaborator → COMPANY_PARTNER (QA V4-RM-001..007, V4-MG-004).
 -- Satu transaksi lalu ROLLBACK. Dijalankan setelah migrasi 20261130d. Data uji dipetakan dengan batch 't-wp08' lalu di-rollback dari log.
 -- Dry-run 2026-11-30 (migrasi + tes dalam satu transaksi, rollback): 36/37; satu kasus salah panggil (st_issue_invite hanya service role) → tes diperbaiki.
+-- Hasil 2026-11-30 di produksi setelah 20261130d (rollback): 37/37.
 -- Data nyata saat dry-run: 0 dipetakan otomatis, 1 Business Partner → antrean verifikasi organisasi, 1 undangan collaborator → ditinjau Commander.
 begin;
 create temp table _r (t text, ok boolean, info text) on commit drop;
