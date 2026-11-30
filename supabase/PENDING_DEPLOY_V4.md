@@ -134,7 +134,7 @@ Do these checks with the demo accounts (credentials are in the internal RAHASIA 
 - Tes: `supabase/tests/v4_role_merge.sql` — 37/37 di produksi setelah migrasi (rollback). Hasil nyata: 1 Business Partner → antrean, 1 undangan → ditinjau, 0 grant B2B.
 - Frontend: menu & rute `/connect/*`, `/business/*` mengikuti `st_business_ctx()`; tab "Migrasi peran" di Commander → OPC & Connect; halaman tanpa peran memberi tahu peran lama sedang ditinjau; aplikasi Business Partner diganti tautan pendaftaran perusahaan.
 
-## WP09 — Profil Profesional / CV + halaman publik + PDF QR (BELUM DITERAPKAN — menunggu persetujuan)
+## WP09 — Profil Profesional / CV + halaman publik + PDF QR (DITERAPKAN 30 Nov 2026)
 
 - Migrasi `20261130e_cv_profile.sql`:
   - Tabel `st_cv_profiles` (privasi per field `field_visibility`: private/hiring/public; kontak default privat; `version` naik di setiap perubahan), `st_cv_work`/`st_cv_education`/`st_cv_certs` (`source` hanya `self_reported`), `st_cv_portfolio`.
@@ -143,6 +143,6 @@ Do these checks with the demo accounts (credentials are in the internal RAHASIA 
   - RPC: `st_my_cv`, `st_cv_preview`, `st_cv_publish`, `st_cv_revoke`, `st_cv_public` + `st_cv_proof` (anon), `st_cv_for_company` (level hiring, tanpa kontak, Ranger aktif/blokir → null), `st_cv_grant_comp`, `st_cv_revoke_ent`, `st_cv_admin_list`; service role: `st_cv_export_claim`, `st_cv_export_done`, `st_cv_expiry_sweep` (cron `st-cv-expiry` harian: pengingat 30/7 hari, tanpa autocharge, tandai expired).
   - Flag `paid_cv_checkout` OFF; config Core Rp49.000 / Premium Rp79.000 per 12 bulan, `hpp_confirmed=false`.
 - Edge function baru `cv-export` (verify_jwt=true; pdf-lib + qrcode; deterministik; signed URL 10 menit).
-- Tes `supabase/tests/v4_cv_profile.sql`: dry-run migrasi+tes di produksi (rollback) 46/47 — satu kasus salah urut di skrip tes, sudah diperbaiki. Jalankan ulang setelah migrasi.
+- Tes `supabase/tests/v4_cv_profile.sql`: 50/50 di produksi setelah migrasi (rollback; termasuk daftar Commander, cabut paket, export_done). Dry-run sebelumnya 46/47 karena urutan skrip tes. Advisors: hanya peringatan definer yang disengaja; fungsi service-only tidak terekspos. Edge `cv-export` v1 aktif.
 - HOLD (checkout OFF): V4-CV-007, 008, 010 (bayar QRIS/VA, diskon token) — butuh HPP dari Finance (TINDAKAN_ANDA D5). V4-CV-012 (scan QR) diuji setelah ada CV publik.
 - Frontend Studio: `/learn/cv` (editor + rekam EDU + publikasi + PDF), `/p/:slug` & `/p/:slug/bukti/:id` (publik, noindex sampai profil aktif), `/command/cv` (komplimen & cabut paket).
