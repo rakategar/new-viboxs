@@ -21,6 +21,7 @@ const NAV: Record<Role, NavItem[]> = {
     { to: '/command/assessments', label: 'Assessment QA', icon: I.compass },
     { to: '/command/companies', label: 'Perusahaan', icon: I.users },
     { to: '/command/showcase', label: 'Showcase', icon: I.star },
+    { to: '/command/cv', label: 'Profil & CV', icon: I.user },
     { to: '/command/payouts', label: 'Payable & payout', icon: I.wallet },
     { to: '/command/business', label: 'OPC & Connect', icon: I.link },
     { to: '/command/config', label: 'Feature flags', icon: I.sliders },
@@ -55,6 +56,7 @@ const NAV: Record<Role, NavItem[]> = {
     { to: '/learn/report', label: 'Asesmen & laporan', icon: I.file },
     { to: '/learn/stars', label: 'Star Ranking', icon: I.star },
     { to: '/learn/tokens', label: 'Token Wallet', icon: I.wallet },
+    { to: '/learn/cv', label: 'Profil & CV', icon: I.user },
     { to: '/learn/career', label: 'Karier & peluang', icon: I.arrow },
   ],
   company_partner: [

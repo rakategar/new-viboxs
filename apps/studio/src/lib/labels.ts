@@ -185,3 +185,6 @@ export function starLevel(n: number) {
 }
 /** Produk digital (unduhan, tanpa jadwal): e-book & kit (v4 WP04). */
 export const isDigital = (t?: string | null) => t === 'ebook' || t === 'kit';
+
+/** v4 WP09 — visibilitas per bagian CV. */
+export const CV_VIS: Record<'private' | 'hiring' | 'public', string> = { private: 'Privat (hanya saya)', hiring: 'Perusahaan terverifikasi', public: 'Publik' };

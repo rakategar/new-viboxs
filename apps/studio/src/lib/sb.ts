@@ -175,3 +175,19 @@ export type RoleMigrationItem = {
   review_status: 'open' | 'resolved' | 'rolled_back'; review_note: string | null; created_at: string; person_id: string | null;
   name: string | null; email: string | null; roles: Role[]; company_status: string | null; b2b: boolean; invite_status: string | null;
 };
+
+/* ---------- v4 WP09: Profil Profesional / CV ---------- */
+export interface CvProfile {
+  person_id: string; full_name: string | null; headline: string | null; field: string | null; summary: string | null; location: string | null; work_mode: string | null;
+  industries: string[]; languages: string[]; links: { label: string; url: string }[]; contact_email: string | null; contact_phone: string | null;
+  field_visibility: Record<string, 'private' | 'hiring' | 'public'>; version: number; updated_at: string;
+}
+export interface CvRecord { id: string; kind: 'attendance' | 'assessment'; title: string; detail: string; verified_at: string }
+export interface MyCv {
+  edu_records: CvRecord[];
+  publication: { slug: string; status: 'draft' | 'public' | 'revoked' | 'expired'; template: 'core' | 'premium'; expires_at: string | null; published_at: string | null } | null;
+  entitlement: { tier: 'core' | 'premium'; source: 'order' | 'complimentary'; expires_at: string } | null;
+  checkout: { enabled: boolean; core_price_idr: number | null; premium_price_idr: number | null; period_months: number | null };
+  ranger_active: boolean;
+  exports: { id: string; version: number; template: string; status: string; created_at: string }[];
+}

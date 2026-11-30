@@ -26,6 +26,9 @@ const Business = lazy(() => import('./app/command/Business'));
 const Config = lazy(() => import('./app/command/Config'));
 const AuditLog = lazy(() => import('./app/command/Audit'));
 const RangerList = lazy(() => import('./app/ranger/RangerList'));
+const CvPage = lazy(() => import('./app/learn/Cv'));
+const CvPublic = lazy(() => import('./public/CvPublic'));
+const CvAdmin = lazy(() => import('./app/command/Cv'));
 const RangerMission = lazy(() => import('./app/ranger/RangerMission'));
 const Earnings = lazy(() => import('./app/ranger/Earnings'));
 const PayoutSettings = lazy(() => import('./app/ranger/Bank'));
@@ -104,10 +107,12 @@ export default function App() {
   const { ready, session, me, error, aal } = useAuth();
 
   useEffect(() => {
+    if (pathname.startsWith('/p/')) return; // CV publik mengatur SEO-nya sendiri (noindex sampai profil aktif terbukti)
     applySeo({ origin: STUDIO_ORIGIN, path: pathname === '/' ? '/' : pathname.split('/').slice(0, 2).join('/'), title: pathname === '/' ? 'VIBOXS Studio — Ruang kerja privat ekosistem VIBOXS' : 'VIBOXS Studio', noindex: true });
   }, [pathname]);
 
   if (pathname === '/') return <Landing />;
+  if (pathname.startsWith('/p/')) return <Suspense fallback={null}><Routes><Route path="/p/:slug" element={<CvPublic />} /><Route path="/p/:slug/bukti/:rid" element={<CvPublic />} /></Routes></Suspense>;
   if (pathname.startsWith('/invite/')) return <Routes><Route path="/invite/:token" element={<Invite />} /></Routes>;
   if (PUBLIC.includes(pathname)) {
     return (
@@ -151,6 +156,7 @@ export default function App() {
           <Route path="/command/assessments" element={<Need roles={CMD}><AssessmentQA /></Need>} />
           <Route path="/command/companies" element={<Need roles={CMD}><Companies /></Need>} />
           <Route path="/command/showcase" element={<Need roles={CMD}><ShowcaseReview /></Need>} />
+          <Route path="/command/cv" element={<Need roles={CMD}><CvAdmin /></Need>} />
 
           <Route path="/missions/offers" element={<Need roles={['ranger']}><RangerList mode="offers" /></Need>} />
           <Route path="/missions/my" element={<Need roles={['ranger']}><RangerList mode="my" /></Need>} />
@@ -176,6 +182,7 @@ export default function App() {
           <Route path="/learn/stars" element={<Need roles={['learner']}><Stars /></Need>} />
           <Route path="/learn/tokens" element={<Need roles={['learner']}><Tokens /></Need>} />
           <Route path="/learn/career" element={<Need roles={['learner']}><Career /></Need>} />
+          <Route path="/learn/cv" element={<Need roles={['learner']}><CvPage /></Need>} />
 
           <Route path="/company" element={<CompanyHome />} />
           <Route path="/company/talent" element={<Need roles={['company_partner']}><Talent /></Need>} />

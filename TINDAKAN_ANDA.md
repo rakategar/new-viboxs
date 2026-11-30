@@ -71,3 +71,4 @@ Kerangka sudah dibangun dengan flag `automatic_payouts` **OFF**.
 
 - (Selesai 30 Nov) Migrasi WP07 sudah diterapkan.
 - (Selesai 30 Nov) Migrasi WP08 sudah diterapkan. Tinjau 2 item di OPC & Connect → Migrasi peran (lihat D7).
+- **Menunggu:** persetujuan menerapkan migrasi WP09 (`20261130e_cv_profile.sql`) + deploy edge function `cv-export`. Checkout CV tetap OFF sampai D5.
