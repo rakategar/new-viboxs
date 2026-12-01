@@ -147,7 +147,7 @@ Do these checks with the demo accounts (credentials are in the internal RAHASIA 
 - HOLD (checkout OFF): V4-CV-007, 008, 010 (bayar QRIS/VA, diskon token) — butuh HPP dari Finance (TINDAKAN_ANDA D5). V4-CV-012 (scan QR) diuji setelah ada CV publik.
 - Frontend Studio: `/learn/cv` (editor + rekam EDU + publikasi + PDF), `/p/:slug` & `/p/:slug/bukti/:id` (publik, noindex sampai profil aktif), `/command/cv` (komplimen & cabut paket).
 
-## WP10 — Wallet dua role + Promoted Placement (BELUM DITERAPKAN — menunggu persetujuan)
+## WP10 — Wallet dua role + Promoted Placement (DITERAPKAN 1 Des 2026)
 
 - Migrasi `20261201a_wallet_placement.sql`:
   - `edu_policy` → `edu-policy-v1.1` (tambah cap CV 20%, placement 20%, minimum tunai 80/90%, pengingat kedaluwarsa 30 hari).
@@ -155,6 +155,6 @@ Do these checks with the demo accounts (credentials are in the internal RAHASIA 
   - Saldo FIFO per lot (`st_token_lots`, `st_token_balance`), cap per penggunaan (`st_token_cap`), hold atomik dengan advisory lock (`st_token_reserve`, menolak selama `token_redemption_enabled` OFF), `st_token_settle`, `st_token_award` (idempoten), `st_token_reverse_ref` (refund = baris REVERSED), trigger kredit Contributor T/10 token dari split penjualan bertoken, `st_token_expiry_sweep` (EXPIRED + pengingat sekali).
   - Tabel `st_promoted_placements` (label wajib "Promosi"; klien hanya baca miliknya), flag `paid_placement_enabled` OFF (harga slot `null`), `st_placement_request` (Contributor, program miliknya, H+2, butuh flag + harga), `st_placement_decide` (Commander + MFA + audit), `st_placement_activate` (service role saja — menunggu pembayaran terverifikasi), `st_placement_sweep`, `edu_promotions(slot)` publik.
   - `st_my_wallet()` untuk Learner + Contributor. Cron `st-token-expiry` 01:45 UTC.
-- Tes `supabase/tests/v4_wallet_placement.sql` — dry-run 2026-12-01 (migrasi + tes, rollback): **54/54**.
-- Studio: `/learn/tokens` (wallet Learner baru), `/creator/wallet` (Wallet Contributor), `/command/placements` (antrean Promosi). Frontend memanggil `st_my_wallet` → **jangan push sebelum migrasi diterapkan**.
+- Tes `supabase/tests/v4_wallet_placement.sql` — dry-run 2026-12-01: 54/54; setelah migrasi diterapkan (rollback): **54/54**. Tes CV dipulihkan: 50/50.
+- Studio: `/learn/tokens` (wallet Learner baru), `/creator/wallet` (Wallet Contributor), `/command/placements` (antrean Promosi). Frontend di-push setelah migrasi diterapkan.
 - Belum: slot "Promosi" di situs EDU (RPC `edu_promotions` siap; tidak ada yang tayang selama flag OFF), checkout token di EDU/CV/placement (menunggu D4/D5/D8), animasi cairan emas wallet (§07.7).

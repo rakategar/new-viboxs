@@ -73,4 +73,4 @@ Kerangka sudah dibangun dengan flag `automatic_payouts` **OFF**.
 - (Selesai 30 Nov) Migrasi WP07 sudah diterapkan.
 - (Selesai 30 Nov) Migrasi WP08 sudah diterapkan. Tinjau 2 item di OPC & Connect → Migrasi peran (lihat D7).
 - (Selesai 30 Nov) Migrasi WP09 + edge function `cv-export` sudah diterapkan. Checkout CV tetap OFF sampai D5. Untuk mencoba halaman publik/PDF: Commander → Profil & CV → Beri paket komplimen (wajib alasan, tercatat di audit).
-- **Menunggu:** migrasi WP10 `20261201a_wallet_placement.sql` (wallet dua role + Promosi, penukaran tetap OFF). Dry-run di produksi 54/54 (rollback). Balas "terapkan WP10" di chat.
+- (Selesai 1 Des) Migrasi WP10 sudah diterapkan: wallet Learner (`/learn/tokens`), Wallet Contributor (`/creator/wallet`), antrean Promosi (`/command/placements`). Penukaran token tetap OFF (D4); Promosi tetap OFF sampai D8.

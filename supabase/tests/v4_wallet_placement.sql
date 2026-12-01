@@ -1,6 +1,7 @@
 -- v4 WP10 — Wallet dua role + Promoted Placement (QA V4-TV-004..017). Redemption OFF; jalur pakai diuji dengan flag dinyalakan HANYA di dalam transaksi ini.
 -- Satu transaksi lalu ROLLBACK. Dijalankan setelah migrasi 20261201a.
 -- Dry-run 2026-12-01 (migrasi + tes dalam satu transaksi, rollback): 54/54.
+-- Hasil 2026-12-01 di produksi setelah 20261201a (rollback): 54/54.
 begin;
 create temp table _r (t text, ok boolean, info text) on commit drop;
 grant all on _r to authenticated, anon, service_role;
