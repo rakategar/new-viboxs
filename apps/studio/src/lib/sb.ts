@@ -131,7 +131,6 @@ export interface EduOrder {
 }
 export interface Entitlement { id: string; order_id: string; program_id: string; program_slug: string; buyer_id: string | null; granted_at: string; revoked_at: string | null; revoke_reason: string | null }
 export interface StarEvent { id: string; code: string; units: number; source_ref: string; created_at: string }
-export interface TokenRow { id: string; wallet: string; delta: number; state: string; source: string; expires_at: string | null; created_at: string }
 export interface Question { type: 'mcq' | 'essay'; prompt: string; options?: string[]; answer?: number; rubric?: string; reference?: string; source: string; ai?: boolean }
 export interface Assessment { id: string; program_id: string; kind: 'webinar' | 'ebook'; title: string; questions: Question[]; pass_score: number; status: string; version: number; author_id: string; review_note: string | null; released_at: string | null; updated_at: string }
 export interface Attempt { id: string; assessment_id: string; person_id: string; answers: unknown[]; mcq_correct: number; mcq_total: number; status: string; score: number | null; feedback: string | null; history: Record<string, unknown>[]; created_at: string; reviewed_at: string | null; ai_suggestion?: AiEssaySuggestion | null }

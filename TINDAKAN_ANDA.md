@@ -64,6 +64,7 @@ Kerangka sudah dibangun dengan flag `automatic_payouts` **OFF**.
 | D3 | Review hukum: Privasi, Syarat, Refund, dan teks persetujuan rekening/NPWP. | Halaman legal masih berlabel "menunggu review hukum". |
 | D4 | Sign-off Legal & Finance untuk penukaran token. | `token_redemption_enabled` tetap OFF. |
 | D5 | HPP/harga CV Premium (WP09) dari Finance. | `paid_cv_checkout` tetap OFF sampai ada angka. |
+| D8 | Harga slot Promosi (per minggu) + terms penempatan berbayar dari Finance & Legal (WP10). | `paid_placement_enabled` tetap OFF; Contributor hanya melihat "Segera hadir". |
 | D6 | Setujui email pengingat Discover My Path. | `discovery_reminder_email` OFF; sekarang hanya pengingat in-app. |
 | D7 | Data lama: 2 pendaftaran Company di `submissions` (VBX-78PRZ4, VBX-U4Z36V), 1 akun Business Partner lama, dan 1 undangan collaborator pending. Setelah WP08 diterapkan, putuskan per akun di Studio → OPC & Connect → **Migrasi peran** (minta daftar perusahaan, beri izin Kolaborasi Bisnis, atau tandai selesai). | Tanpa keputusan, akun Business Partner lama tidak punya peran aktif. |
 
@@ -72,3 +73,4 @@ Kerangka sudah dibangun dengan flag `automatic_payouts` **OFF**.
 - (Selesai 30 Nov) Migrasi WP07 sudah diterapkan.
 - (Selesai 30 Nov) Migrasi WP08 sudah diterapkan. Tinjau 2 item di OPC & Connect → Migrasi peran (lihat D7).
 - (Selesai 30 Nov) Migrasi WP09 + edge function `cv-export` sudah diterapkan. Checkout CV tetap OFF sampai D5. Untuk mencoba halaman publik/PDF: Commander → Profil & CV → Beri paket komplimen (wajib alasan, tercatat di audit).
+- **Menunggu:** migrasi WP10 `20261201a_wallet_placement.sql` (wallet dua role + Promosi, penukaran tetap OFF). Dry-run di produksi 54/54 (rollback). Balas "terapkan WP10" di chat.

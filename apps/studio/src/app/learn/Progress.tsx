@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../lib/auth';
 import { useAction, useLoad } from '../../lib/hooks';
 import { ATTEMPT_STATUS, AVAIL, CONTRACT, HIRE_STAGE, HIRE_STATUS, STAR_CODE, STAR_LEVELS, WORKPREF, fmtDate, starLevel } from '../../lib/labels';
-import { sb, must, rpc, type HiringRow, type MyPath, type ReportRow, type StarEvent, type Talent, type TokenRow, type VacancyBrief } from '../../lib/sb';
+import { sb, must, rpc, type HiringRow, type MyPath, type ReportRow, type StarEvent, type Talent, type VacancyBrief } from '../../lib/sb';
 import { Area, Badge, Btn, Card, Dialog, Empty, I, KV, Loaded, PageHead, Select, StatusBadge, TagInput, Text, Toggle, useToast } from '../../ui/kit';
 import Thread from '../Thread';
 
@@ -161,22 +161,6 @@ export function Stars() {
       <Card title="Riwayat">
         <Loaded state={s} empty={(d) => (d.ev.length ? null : <Empty title="Belum ada aktivitas" icon={I.star}>Progres bertambah dari pembelian e-book terverifikasi (+10), kehadiran webinar terverifikasi (+25), lulus asesmen webinar (+60), dan lulus esai e-book (+50). Pembelian tanpa asesmen hanya progres kecil, bukan nilai kompetensi.</Empty>)}>
           {(d) => <ul className="st-list">{d.ev.map((e) => <li key={e.id}><span><b>{STAR_CODE[e.code] ?? e.code}</b><small>{e.source_ref} · {fmtDate(e.created_at)}</small></span><b className="st-mono">{e.units > 0 ? `+${e.units}` : e.units}</b></li>)}</ul>}
-        </Loaded>
-      </Card>
-    </div>
-  );
-}
-
-/** Token Wallet: ledger transparan, penerbitan & penukaran OFF sampai sign-off Legal + Finance (TOK-019). */
-export function Tokens() {
-  const s = useLoad(async () => must(sb.from('st_token_ledger').select('*').order('created_at', { ascending: false })) as Promise<TokenRow[]>);
-  return (
-    <div className="st-page-in">
-      <PageHead eyebrow="EDU Learner" title="Token Wallet" desc="1 token = manfaat potongan Rp10 pada transaksi yang memenuhi syarat. Bukan saldo uang: tidak bisa dicairkan, ditransfer, atau dibeli." />
-      <div className="st-alert st-alert--info">Penukaran token belum tersedia. Saldo dan riwayat reward tetap dapat kamu lihat. Penerbitan dan penukaran menunggu persetujuan Legal &amp; Finance.</div>
-      <Card title="Ledger">
-        <Loaded state={s} empty={(d) => (d.length ? null : <Empty title="Belum ada token" icon={I.wallet}>Belum ada kampanye reward yang disetujui.</Empty>)}>
-          {(d) => <ul className="st-list">{d.map((t) => <li key={t.id}><span><b>{t.source}</b><small>{t.state} · {fmtDate(t.created_at)}{t.expires_at ? ` · kedaluwarsa ${fmtDate(t.expires_at, false)}` : ''}</small></span><b className="st-mono">{t.delta}</b></li>)}</ul>}
         </Loaded>
       </Card>
     </div>

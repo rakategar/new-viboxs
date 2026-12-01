@@ -52,7 +52,9 @@ const OrderStatus = lazy(() => import('./app/learn/Commerce').then((m) => ({ def
 const Report = lazy(() => import('./app/learn/Progress').then((m) => ({ default: m.Report })));
 const TakeAssessment = lazy(() => import('./app/learn/Progress').then((m) => ({ default: m.TakeAssessment })));
 const Stars = lazy(() => import('./app/learn/Progress').then((m) => ({ default: m.Stars })));
-const Tokens = lazy(() => import('./app/learn/Progress').then((m) => ({ default: m.Tokens })));
+const Tokens = lazy(() => import('./app/Wallet').then((m) => ({ default: m.LearnerWallet })));
+const CreatorWallet = lazy(() => import('./app/Wallet').then((m) => ({ default: m.ContributorWallet })));
+const PlacementAdmin = lazy(() => import('./app/Wallet').then((m) => ({ default: m.PlacementAdmin })));
 const Career = lazy(() => import('./app/learn/Progress').then((m) => ({ default: m.Career })));
 const CreatorSales = lazy(() => import('./app/creator/Edu').then((m) => ({ default: m.Sales })));
 const CreatorAssessments = lazy(() => import('./app/creator/Edu').then((m) => ({ default: m.Assessments })));
@@ -157,6 +159,7 @@ export default function App() {
           <Route path="/command/companies" element={<Need roles={CMD}><Companies /></Need>} />
           <Route path="/command/showcase" element={<Need roles={CMD}><ShowcaseReview /></Need>} />
           <Route path="/command/cv" element={<Need roles={CMD}><CvAdmin /></Need>} />
+          <Route path="/command/placements" element={<Need roles={CMD}><PlacementAdmin /></Need>} />
 
           <Route path="/missions/offers" element={<Need roles={['ranger']}><RangerList mode="offers" /></Need>} />
           <Route path="/missions/my" element={<Need roles={['ranger']}><RangerList mode="my" /></Need>} />
@@ -165,6 +168,7 @@ export default function App() {
 
           <Route path="/creator/programs" element={<Need roles={['trainer']}><Programs /></Need>} />
           <Route path="/creator/earnings" element={<Need roles={['trainer']}><Earnings creator /></Need>} />
+          <Route path="/creator/wallet" element={<Need roles={['trainer']}><CreatorWallet /></Need>} />
           <Route path="/creator/sales" element={<Need roles={['trainer']}><CreatorSales /></Need>} />
           <Route path="/creator/assessments" element={<Need roles={['trainer']}><CreatorAssessments /></Need>} />
 
