@@ -2,6 +2,9 @@
 -- Semua dalam satu transaksi lalu ROLLBACK — tidak meninggalkan data.
 -- Uji alur lengkap (undangan → bid → kontrak → deliverable → payout, EDU publish/ACK, Connect) juga lulus 27/27;
 -- polanya sama: set local role authenticated + request.jwt.claims per aktor.
+-- 2026-12-01 (WP12): disesuaikan v4 — konteks bisnis butuh flag b2b_connect_enabled + fitur B2B_COLLABORATION (diaktifkan
+-- hanya di transaksi ini), org dihitung per nama karena produksi kini punya org nyata, dan Ranger aktif tidak bisa
+-- discover walau berpindah ke peran OPC. Hasil: 13/13.
 begin;
 create temp table _r (t text, ok boolean, info text) on commit drop;
 grant all on _r to authenticated;
@@ -17,6 +20,9 @@ insert into public.st_profiles (id,email,display_name,active_role) values
 insert into public.st_role_grants (person_id, role) values
  ('00000000-0000-0000-0000-0000000000a1','ranger'),('00000000-0000-0000-0000-0000000000b1','ranger'),
  ('00000000-0000-0000-0000-0000000000a1','opc_founder'),('00000000-0000-0000-0000-0000000000d1','opc_founder');
+update public.st_flags set enabled = true where key = 'b2b_connect_enabled';
+insert into public.st_feature_grants (person_id, feature, status) values
+ ('00000000-0000-0000-0000-0000000000a1','B2B_COLLABORATION','active'),('00000000-0000-0000-0000-0000000000d1','B2B_COLLABORATION','active');
 
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000c1","email":"cmd-test@x.test","role":"authenticated","app_metadata":{"role":"admin"}}';
@@ -37,12 +43,12 @@ insert into _r select 'B cannot see mission', count(*)=0, count(*)::text from pu
 insert into _r select 'B cannot see A bid', count(*)=0, count(*)::text from public.st_bids;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000d1","email":"opc@x.test","role":"authenticated"}';
 insert into public.st_orgs (name, visibility) values ('OPC D','discoverable');
-insert into _r select 'D sees own org', count(*)=1, '' from public.st_orgs;
+insert into _r select 'D sees own org', count(*)=1, count(*)::text from public.st_orgs where name = 'OPC D';
 insert into _r select 'D cannot see missions', count(*)=0, '' from public.st_missions;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","email":"rangerA@x.test","role":"authenticated"}';
-insert into _r select 'A ranger ctx cannot discover D', count(*)=0, count(*)::text from public.st_orgs;
+insert into _r select 'A ranger ctx cannot discover D', count(*)=0, count(*)::text from public.st_orgs where name = 'OPC D';
 select public.st_switch_role('opc_founder');
-insert into _r select 'A in OPC ctx discovers D', count(*)=1, count(*)::text from public.st_orgs;
+insert into _r select 'A in OPC ctx: Ranger aktif tetap tak bisa discover (v4)', count(*)=0, count(*)::text from public.st_orgs where name = 'OPC D';
 insert into _r select 'A in OPC ctx loses mission view', count(*)=0, count(*)::text from public.st_missions;
 reset role;
 select * from _r;

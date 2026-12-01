@@ -158,3 +158,15 @@ Do these checks with the demo accounts (credentials are in the internal RAHASIA 
 - Tes `supabase/tests/v4_wallet_placement.sql` — dry-run 2026-12-01: 54/54; setelah migrasi diterapkan (rollback): **54/54**. Tes CV dipulihkan: 50/50.
 - Studio: `/learn/tokens` (wallet Learner baru), `/creator/wallet` (Wallet Contributor), `/command/placements` (antrean Promosi). Frontend di-push setelah migrasi diterapkan.
 - Belum: slot "Promosi" di situs EDU (RPC `edu_promotions` siap; tidak ada yang tayang selama flag OFF), checkout token di EDU/CV/placement (menunggu D4/D5/D8), animasi cairan emas wallet (§07.7).
+
+## WP12 — QA v4 penuh + laporan (1 Des 2026)
+
+- Regresi semua tes SQL di produksi setelah migrasi 20261201a (transaksi + rollback, 0 akun uji tersisa): 18 file, **513/513**.
+- Empat asersi tes usang diperbaiki (bukan bug produk):
+  - `commander_mfa`: RPC ber-MFA kini 32, bukan 21.
+  - `studio_firewall`: konteks bisnis v4 butuh flag `b2b_connect_enabled` + fitur `B2B_COLLABORATION`; org dihitung per nama karena produksi punya org nyata; Ranger aktif tetap tak bisa discover.
+  - `v4_company_showcase`: notifikasi Commander dibaca sebagai service (pemilik memang tak melihatnya).
+  - `v4_beneficiary_payout`: cek verifikasi oleh Ranger memanggil RPC dengan id acak supaya guard RPC yang teruji.
+- Matriks 302 ID: 231 PASS · 39 HOLD · 28 BLOCKED · 4 NOT_RUN · 0 FAIL (P0/P00: 149 PASS, 20 BLOCKED, 7 HOLD, 1 NOT_RUN). File hasil di folder dokumen v2 (tidak di-commit).
+- Advisor keamanan: hanya fungsi publik yang disengaja + tabel deny-all; leaked password protection masih OFF (TINDAKAN_ANDA A3).
+- Vercel: 4 proyek READY di 41b958c. Langkah penutup QA untuk Anda: TINDAKAN_ANDA bagian F.

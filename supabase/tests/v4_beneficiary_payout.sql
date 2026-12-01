@@ -1,6 +1,8 @@
 -- v4 WP07 — rekening bank terenkripsi + kerangka payout otomatis (QA V4-BP-001..004, V4-FA-004..012, TOK-022/RAN-010 makna baru).
 -- Satu transaksi lalu ROLLBACK. Dijalankan setelah migrasi 20261130a.
 -- Hasil 2026-11-30 (produksi setelah 20261130a+b, rollback): 48/48. Kasus V4-FA-009 awalnya gagal karena Finance (FINANCE_APPROVE) tak bisa melihat st_payouts → diperbaiki di 20261130b.
+-- 2026-12-01 (WP12): cek 'Ranger tak bisa memverifikasi' memanggil RPC dengan id acak (subquery ke tabel rekening
+-- ditolak lebih dulu oleh grant, sehingga guard RPC tak teruji). Guard RPC: 'Hanya Commander/Finance.' → 48/48.
 begin;
 create temp table _r (t text, ok boolean, info text) on commit drop;
 grant all on _r to authenticated, anon, service_role;
@@ -72,7 +74,7 @@ set local role authenticated;
 insert into _r select 'Ranger tak bisa membuka daftar rekening', r like '%Hanya Commander/Finance%', r from (select pg_temp.expect_fail(
   $$select * from public.st_beneficiaries_admin()$$) r) q;
 insert into _r select 'Ranger tak bisa memverifikasi', r like '%Hanya Commander/Finance%', r from (select pg_temp.expect_fail(
-  $$select public.st_beneficiary_verify((select id from public.st_payment_beneficiaries limit 1), true, 'cek sendiri')$$) r) q;
+  $$select public.st_beneficiary_verify(gen_random_uuid(), true, 'cek sendiri')$$) r) q;
 insert into _r select 'RPC service-only tertutup untuk klien', r like '%permission denied%', r from (select pg_temp.expect_fail(
   $$select public.st_payout_apply_event('midtrans_iris', 'x', 'completed', 1, 'webhook', true)$$) r) q;
 

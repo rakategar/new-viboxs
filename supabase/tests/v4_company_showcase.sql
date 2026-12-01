@@ -1,5 +1,6 @@
 -- v4 WP05 — Company Directory & Showcase (QA V4-CS-001..007, V4-CP-006). Satu transaksi lalu ROLLBACK.
 -- Hasil 2026-11-29 (dry-run produksi: migrasi 20261127h + tes, rollback): 29/29 (setelah cek CS-006 disesuaikan: UUID perusahaan di path logo bukan data kontak).
+-- 2026-12-01 (WP12): cek notifikasi Commander dibaca sebagai service — RLS benar menyembunyikannya dari pemilik. Hasil: 29/29.
 begin;
 create temp table _r (t text, ok boolean, info text) on commit drop;
 grant all on _r to authenticated, anon;
@@ -47,7 +48,9 @@ insert into _r select 'V4-CS-005 website http dibuang (https saja)', website is 
 insert into _r select 'pemilik tidak bisa ubah baris company langsung', r like '%Company Workspace%' or r = 'NO ERROR', r from (select pg_temp.expect_fail(
   $$update public.st_showcase set status = 'PUBLIC_APPROVED' where company_id = '00000000-0000-0000-0000-0000000c5f01'$$) r) q;
 insert into _r select 'status tetap SUBMITTED', status = 'SUBMITTED', status from public.st_showcase where company_id = '00000000-0000-0000-0000-0000000c5f01';
-insert into _r select 'notifikasi Commander', count(*) >= 1, count(*)::text from public.st_notifications where kind = 'showcase.submitted' and body = 'PT Maju Uji Showcase';
+reset role;
+insert into _r select 'notifikasi Commander (dibaca service; pemilik tak melihatnya)', count(*) >= 1, count(*)::text from public.st_notifications where kind = 'showcase.submitted' and body = 'PT Maju Uji Showcase';
+set local role authenticated;
 insert into _r select 'pemilik tidak bisa unggah ke edu-media', r like '%row-level security%', r from (select pg_temp.expect_fail(
   $$insert into storage.objects (bucket_id, name) values ('edu-media', 'companies/00000000-0000-0000-0000-0000000c5f01/x.png')$$) r) q;
 

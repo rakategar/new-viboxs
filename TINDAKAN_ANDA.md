@@ -74,3 +74,13 @@ Kerangka sudah dibangun dengan flag `automatic_payouts` **OFF**.
 - (Selesai 30 Nov) Migrasi WP08 sudah diterapkan. Tinjau 2 item di OPC & Connect → Migrasi peran (lihat D7).
 - (Selesai 30 Nov) Migrasi WP09 + edge function `cv-export` sudah diterapkan. Checkout CV tetap OFF sampai D5. Untuk mencoba halaman publik/PDF: Commander → Profil & CV → Beri paket komplimen (wajib alasan, tercatat di audit).
 - (Selesai 1 Des) Migrasi WP10 sudah diterapkan: wallet Learner (`/learn/tokens`), Wallet Contributor (`/creator/wallet`), antrean Promosi (`/command/placements`). Penukaran token tetap OFF (D4); Promosi tetap OFF sampai D8.
+- (Selesai 1 Des) WP12 QA v4: 302 ID diisi (231 PASS · 39 HOLD · 28 BLOCKED · 4 NOT_RUN · 0 FAIL), regresi 18 tes SQL 513/513. Hasil & tracker ada di folder dokumen v2 (`…_QA_ACCEPTANCE_HASIL_v4_2026-12-01.csv` / `.xlsx`); laporan PDF `~/Documents/Laporan-Progres-VIBOXS-Web-01Des2026.pdf`.
+
+## F. Menutup QA v4 (WP12)
+
+| # | Yang perlu Anda lakukan | Membuka ID |
+| --- | --- | --- |
+| F1 | Login dengan tiap akun demo (Learner, Contributor, Ranger, Company) di desktop dan HP, lalu ambil screenshot: dashboard, wallet (`/learn/tokens`, `/creator/wallet`), CV (`/learn/cv`), ranking. Saya tidak memasukkan password akun di produksi. | V4-UI-001..004, V4-SR-001/002/007, V4-IH-001 |
+| F2 | Uji email nyata: daftar Learner baru, klik verifikasi, buka tautan kedaluwarsa, klik dua kali; buka tautan aktivasi kontributor. | AUT-001..004, AUT-012, V4-AT-010 |
+| F3 | Setelah B1–B3: satu pembayaran sandbox lalu produksi (QRIS dan VA) sampai PAID + akses terkirim. | CHE-003/005/006/010/014, V4-FA-001/002 |
+| F4 | Review hasil QA dan isi kolom Reviewer, lalu sign-off rilis (Commander/Legal/Finance). | SHO-012 |
