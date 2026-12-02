@@ -1,6 +1,6 @@
 // Status & akses order EDU — hanya untuk pemilik: token akses guest, tautan email bertanda tangan, atau JWT pembeli (Studio).
 // POST /functions/v1/edu-order  { order_no, token?, sig?, refresh? }
-// refresh=true → cek status langsung ke Midtrans (server-ke-server) untuk order PAYMENT_PENDING (CHE-010), bukan dari URL redirect (CHE-008).
+// refresh=true → cek status langsung ke DOKU Check Status API (server-ke-server) untuk order PAYMENT_PENDING (CHE-010), bukan dari URL redirect (CHE-008).
 // Akses webinar/e-book hanya keluar bila entitlement aktif; file e-book lewat signed URL 10 menit (CHE-012/013).
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 
@@ -14,6 +14,20 @@ const cors = (o: string | null) => ({
 });
 const json = (b: unknown, s: number, o: string | null) => new Response(JSON.stringify(b), { status: s, headers: { ...cors(o), 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 const hex = (b: ArrayBuffer) => Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, '0')).join('');
+const b64 = (b: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(b)));
+const enc = (t: string) => new TextEncoder().encode(t);
+const mapStatus = (s: string) => ({ SUCCESS: 'settlement', PENDING: 'pending', EXPIRED: 'expire', TIMEOUT: 'expire', FAILED: 'failure', REFUND: 'refund', REFUNDED: 'refund' } as Record<string, string>)[s.toUpperCase()] ?? s.toLowerCase();
+
+/** GET /orders/v1/status/{invoice} — non-SNAP, tanpa Digest. */
+async function dokuStatus(invoice: string) {
+  const id = (Deno.env.get('DOKU_CLIENT_ID') ?? '').trim(), secret = (Deno.env.get('DOKU_SECRET_KEY') ?? '').trim();
+  const base = Deno.env.get('DOKU_IS_PRODUCTION') === 'true' ? 'https://api.doku.com' : 'https://api-sandbox.doku.com';
+  const target = `/orders/v1/status/${encodeURIComponent(invoice)}`;
+  const rid = crypto.randomUUID(), ts = new Date().toISOString().slice(0, 19) + 'Z';
+  const k = await crypto.subtle.importKey('raw', enc(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = 'HMACSHA256=' + b64(await crypto.subtle.sign('HMAC', k, enc([`Client-Id:${id}`, `Request-Id:${rid}`, `Request-Timestamp:${ts}`, `Request-Target:${target}`].join('\n'))));
+  return fetch(base + target, { headers: { 'Client-Id': id, 'Request-Id': rid, 'Request-Timestamp': ts, Signature: sig }, signal: AbortSignal.timeout(10000) });
+}
 
 async function linkSig(orderNo: string, exp: number) {
   const secret = Deno.env.get('EDU_LINK_SECRET') ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -48,17 +62,16 @@ Deno.serve(async (req) => {
   if (!v) return json({ error: 'Order tidak ditemukan atau tautan tidak berlaku.' }, 404, origin);
 
   if (p.refresh === true && v.status === 'PAYMENT_PENDING') {
-    const serverKey = (Deno.env.get('MIDTRANS_SERVER_KEY') ?? '').trim();
-    const api = Deno.env.get('MIDTRANS_IS_PRODUCTION') === 'true' ? 'https://api.midtrans.com' : 'https://api.sandbox.midtrans.com';
     try {
-      const r = await fetch(`${api}/v2/${encodeURIComponent(orderNo)}/status`, { headers: { Accept: 'application/json', Authorization: `Basic ${btoa(`${serverKey}:`)}` }, signal: AbortSignal.timeout(10000) });
-      const s = await r.json();
-      if (r.ok && s.transaction_status) {
-        await sb.rpc('edu_apply_payment', { p_order_no: orderNo, p_txn_status: s.transaction_status, p_fraud: s.fraud_status ?? null, p_gross: Number(s.gross_amount),
-          p_txn_id: s.transaction_id ?? null, p_payment_type: s.payment_type ?? null, p_source: 'status_check', p_signature_valid: null, p_payload: { status_code: s.status_code } });
+      const r = await dokuStatus(orderNo);
+      const s = await r.json().catch(() => ({}));
+      if (r.ok && s?.transaction?.status) {
+        await sb.rpc('edu_apply_payment', { p_order_no: orderNo, p_txn_status: mapStatus(String(s.transaction.status)), p_fraud: null, p_gross: Number(s.order?.amount),
+          p_txn_id: s.transaction.original_request_id ?? null, p_payment_type: s.channel?.id ?? 'QRIS', p_source: 'status_check', p_signature_valid: null,
+          p_payload: { provider: 'doku', doku_status: s.transaction.status } });
         v = await view();
       }
-      // 404 dari Midtrans = pembeli belum memilih metode bayar; status tetap menunggu.
+      // 404 dari DOKU = pembeli belum membayar di halaman checkout; status tetap menunggu.
     } catch (e) { console.error('status check', e); }
   }
 

@@ -5,7 +5,8 @@ import { fmtDate, rupiah } from '../../lib/labels';
 import { must, rpc, sb, sendOutbox, type BeneficiaryAdmin, type Payout, type PayoutGate } from '../../lib/sb';
 import { Area, Badge, Btn, Card, Dialog, Empty, I, KV, Loaded, Select, Text, useToast } from '../../ui/kit';
 
-/* v4 WP07 — antrean payout (dual control + 7 gate), rekening penerima, dan pengaturan provider Midtrans Iris. */
+/* v4 WP07 — antrean payout (dual control + 7 gate), rekening penerima, dan pengaturan provider Midtrans Iris.
+   v4.1: payout otomatis dinonaktifkan; yang dipakai dari file ini hanya Beneficiaries & uploadProof. Sisanya disimpan untuk nanti. */
 
 export const PO_STATUS: Record<Payout['status'], [string, 'ok' | 'warn' | 'danger' | 'gold' | 'violet' | 'muted']> = {
   QUEUED: ['Antre', 'gold'], PAYOUT_PROCESSING: ['Diproses provider', 'violet'], PAID: ['PAID', 'ok'], PAYOUT_FAILED: ['Gagal', 'danger'],
@@ -139,16 +140,15 @@ function BenDialog({ b, onClose, onDone }: { b: BeneficiaryAdmin; onClose: () =>
   const { busy, run } = useAction();
   const verify = (ok: boolean) => run(ok ? 'v' : 'r', () => rpc('st_beneficiary_verify', { p_id: b.id, p_approve: ok, p_note: note }), () => onDone(ok ? 'Rekening ditandai terverifikasi.' : 'Rekening ditandai tidak valid; penerima diberi tahu.'), (e) => toast(e, 'err'));
   const reveal = () => run('x', () => rpc<{ account: string }>('st_beneficiary_reveal', { p_id: b.id, p_reason: why }), (r) => { setShown(r.account); window.setTimeout(() => setShown(null), 30000); }, (e) => toast(e, 'err'));
-  const check = () => run('c', async () => (await callEdge<{ status?: string; note?: string; error?: string }>('payout-dispatch', { action: 'validate', beneficiary_id: b.id }, await token())).data,
-    (d) => onDone(d?.error ?? `Cek bank: ${d?.status ?? '—'}. ${d?.note ?? ''}`), (e) => toast(e, 'err'));
   return (
     <Dialog open onClose={onClose} title={`Rekening · ${b.name}`}>
       <div className="st-stack">
         <KV rows={[['Bank', `${b.bank_name} (${b.bank_code})`], ['Nomor', shown ? <span key="n" className="st-mono">{shown}</span> : b.account_masked], ['Nama isian', b.holder_name],
           ['Nama dari bank', b.provider_account_name ?? '—'], ['Status', `${VERIFY[b.verify_status]?.[0] ?? b.verify_status}${b.verify_source ? ` · ${b.verify_source}` : ''}`], ['Catatan', b.verify_note ?? '—'], ['Versi', String(b.version)]]} />
         {b.shared_with > 0 && <div className="st-alert st-alert--danger">Nomor rekening yang sama dipakai {b.shared_with} akun lain. Periksa kemungkinan fraud sebelum verifikasi.</div>}
-        <div className="st-form"><Text label="Alasan membuka nomor lengkap" value={why} onChange={setWhy} wide placeholder="mis. transfer manual payout VBXPO…" />
-          <div className="st-form__act"><Btn size="sm" onClick={reveal} busy={busy === 'x'}><I.eye size={14} />Tampilkan 30 detik (MFA)</Btn><Btn size="sm" onClick={check} busy={busy === 'c'}><I.refresh size={14} />Cek ke bank (Iris)</Btn></div></div>
+        <div className="st-form"><Text label="Alasan membuka nomor lengkap" value={why} onChange={setWhy} wide placeholder="mis. transfer pencairan WD…" />
+          <div className="st-form__act"><Btn size="sm" onClick={reveal} busy={busy === 'x'}><I.eye size={14} />Tampilkan 30 detik (MFA)</Btn></div></div>
+        <p className="st-hint">Butuh authenticator (MFA) yang sudah didaftarkan di akun Commander. Setiap pembukaan dicatat di audit.</p>
         <Area label="Dasar verifikasi manual" value={note} onChange={setNote} rows={2} />
         <div className="st-dlg__foot"><Btn kind="danger" onClick={() => verify(false)} busy={busy === 'r'}>Tidak valid</Btn><Btn kind="primary" onClick={() => verify(true)} busy={busy === 'v'}><I.check size={16} />Verifikasi</Btn></div>
       </div>

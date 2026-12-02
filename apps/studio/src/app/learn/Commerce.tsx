@@ -86,7 +86,7 @@ export function MemberCheckout() {
         ) : (
           <Card title={p.title} desc={`${PROG_TYPE[p.type] ?? p.type} · ${isDigital(p.type) ? 'akses mandiri' : p.startsAt ? fmtDate(p.startsAt) : 'jadwal menyusul'}`}>
             <div className="st-stack">
-              <KV rows={[['Total', <b key="t">{priceLabel(p)}</b>], ['Akun', me!.profile.email ?? '—'], ['Pembayaran', p.free ? 'Tidak ada tagihan' : 'Midtrans (VA, e-wallet, QRIS, kartu)'], ['Akses', 'Terbuka setelah server menerima konfirmasi — tampil di My Learning']]} />
+              <KV rows={[['Total', <b key="t">{priceLabel(p)}</b>], ['Akun', me!.profile.email ?? '—'], ['Pembayaran', p.free ? 'Tidak ada tagihan' : 'QRIS lewat DOKU (semua m-banking & e-wallet)'], ['Akses', 'Terbuka setelah server menerima konfirmasi — tampil di My Learning']]} />
               <Check label={<>Saya menyetujui <a href={`${ORIGIN.edu}/policies/terms`} target="_blank" rel="noopener noreferrer">ketentuan layanan</a> dan <a href={`${ORIGIN.edu}/policies/refund`} target="_blank" rel="noopener noreferrer">kebijakan refund</a> EDU.</>} checked={terms} onChange={setTerms} />
               <div className="st-row"><Btn kind="primary" onClick={pay} busy={busy === 'pay'} busyLabel={p.free ? 'Mendaftarkan…' : 'Membuka pembayaran…'}>{p.free ? 'Daftar sekarang' : `Bayar ${priceLabel(p)}`}</Btn></div>
               <p className="st-small st-muted">Token reward tidak dapat dipakai — penukaran belum aktif sampai ada persetujuan Legal & Finance.</p>
@@ -157,7 +157,7 @@ export function MyLearning() {
 
 interface View { order_no: string; status: string; cash: number; refunded: number; paid_at: string | null; expires_at: string | null; redirect_url: string | null; product: { title: string; type: string; free: boolean; startsAt?: string }; access: { meeting_url?: string; ebook_url?: string; note?: string; pending?: boolean } | null }
 
-/** Status order member — dari server saja; parameter redirect Midtrans diabaikan (CHE-008). */
+/** Status order member — dari server saja; parameter redirect gateway diabaikan (CHE-008). */
 export function OrderStatus() {
   const { orderNo = '' } = useParams();
   const [v, setV] = useState<View | null>(null);

@@ -22,7 +22,7 @@ const fmt = (s: string) => new Date(s).toLocaleString('id-ID', { weekday: 'long'
 
 /**
  * Status order EDU — satu-satunya sumber kebenaran adalah server (edge function edu-order).
- * Parameter dari redirect Midtrans (?transaction_status=…) sengaja diabaikan (CHE-008).
+ * Parameter dari redirect gateway sengaja diabaikan (CHE-008).
  */
 export default function Order() {
   const { orderNo = '' } = useParams();
@@ -45,7 +45,7 @@ export default function Order() {
   }, [no, sig]);
 
   useEffect(() => { load(true); }, [load]);
-  // Menunggu konfirmasi: cek ulang ke server (yang bertanya langsung ke Midtrans) tiap 6 dtk, maks ~3 menit.
+  // Menunggu konfirmasi: cek ulang ke server (yang bertanya langsung ke DOKU) tiap 6 dtk, maks ~3 menit.
   useEffect(() => {
     if (o?.status !== 'PAYMENT_PENDING' || polls.current >= 30) return;
     const t = window.setTimeout(() => { polls.current += 1; load(true); }, 6000);
@@ -102,7 +102,7 @@ function OrderCard({ o, checking, recheck }: { o: OrderView; checking: boolean; 
     <section className="co-card co-card--ok" role="status">
       <span className="okmark"><Check size={26} /></span>
       <h1 className="co-h">{o.product.free ? 'Pendaftaranmu tercatat.' : 'Pembayaran terverifikasi.'}</h1>
-      <p className="body-16">{o.product.free ? 'Kursi atas namamu sudah tercatat di server.' : 'Server sudah menerima konfirmasi pembayaran dari Midtrans.'} Simpan halaman ini — detail akses di bawah hanya untukmu.</p>
+      <p className="body-16">{o.product.free ? 'Kursi atas namamu sudah tercatat di server.' : 'Server sudah menerima konfirmasi pembayaran dari DOKU.'} Simpan halaman ini — detail akses di bawah hanya untukmu.</p>
       {kv}
       <div className="co-access">
         <span className="mono-label ink-muted">AKSES</span>

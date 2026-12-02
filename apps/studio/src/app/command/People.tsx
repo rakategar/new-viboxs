@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
+import { callEdge } from '@viboxs/shared/backend';
+import { useAuth } from '../../lib/auth';
 import { useAction, useLoad } from '../../lib/hooks';
 import { ROLE, INVITE_STATUS, GRANT_STATUS, OUTBOX_STATUS, RANGER_STATUS, ago, fmtDate } from '../../lib/labels';
-import { sb, must, rpc, sendOutbox, type Grant, type Invite, type OutboxRow, type Profile, type RangerStatus, type Role } from '../../lib/sb';
+import { sb, must, rpc, sendOutbox, type AdminAccount, type Grant, type Invite, type OutboxRow, type Profile, type RangerStatus, type Role } from '../../lib/sb';
 import { Area, Badge, Btn, Check, Chips, Dialog, Empty, I, Loaded, PageHead, Select, StatusBadge, Tabs, Text, useToast } from '../../ui/kit';
 
 // v4 WP08: Business Partner/Collaborator tidak lagi diberikan; Company Partner hanya lewat verifikasi perusahaan.
@@ -12,13 +14,16 @@ export default function People() {
   const toast = useToast();
   const [tab, setTab] = useState<'people' | 'invites' | 'rangers'>('people');
   const [creating, setCreating] = useState(false);
+  const [q, setQ] = useState('');
   const people = useLoad(async () => {
-    const [p, g] = await Promise.all([
+    const [p, g, a] = await Promise.all([
       must(sb.from('st_profiles').select('id, display_name, email, headline, skills, created_at, is_demo').order('created_at', { ascending: false })) as Promise<Profile[]>,
       must(sb.from('st_role_grants').select('*').order('created_at')) as Promise<Grant[]>,
+      rpc<AdminAccount[]>('st_admin_accounts'),
     ]);
-    return p.map((x) => ({ ...x, grants: g.filter((y) => y.person_id === x.id) }));
+    return p.map((x) => ({ ...x, grants: g.filter((y) => y.person_id === x.id), account: a.find((y) => y.id === x.id) ?? null }));
   });
+  const shown = (people.data ?? []).filter((x) => !q || `${x.display_name} ${x.email} ${x.grants.map((g) => ROLE[g.role].label).join(' ')}`.toLowerCase().includes(q.toLowerCase()));
   const invites = useLoad(async () => {
     const inv = await must(sb.from('st_invites').select('id, email, roles, status, expires_at, created_at, accepted_at, application_id, resend_requested_at').order('created_at', { ascending: false }).limit(200)) as Invite[];
     const ob = inv.length ? await must(sb.from('st_outbox').select('*').eq('topic', 'invite.activation').in('aggregate_id', inv.map((i) => i.id))) as OutboxRow[] : [];
@@ -42,7 +47,12 @@ export default function People() {
         </Loaded>
       ) : tab === 'people' ? (
         <Loaded state={people} empty={(d) => (d.length ? null : <Empty title="Belum ada akun" icon={I.users} />)}>
-          {(d) => <div className="st-people">{d.map((p, i) => <PersonCard key={p.id} p={p} i={i} onChange={people.reload} />)}</div>}
+          {() => (
+            <>
+              <Text label="Cari nama, email, atau peran" value={q} onChange={setQ} placeholder="mis. ranger, @gmail.com" />
+              <div className="st-people">{shown.map((p, i) => <PersonCard key={p.id} p={p} i={i} onChange={people.reload} />)}</div>
+            </>
+          )}
         </Loaded>
       ) : (
         <Loaded state={invites} empty={(d) => (d.length ? null : <Empty title="Belum ada undangan" icon={I.key}>Undangan dibuat dari aplikasi yang disetujui atau langsung dari tombol di atas.</Empty>)}>
@@ -73,8 +83,20 @@ export default function People() {
   );
 }
 
-function PersonCard({ p, i, onChange }: { p: Profile & { grants: Grant[] }; i: number; onChange: () => void }) {
+function PersonCard({ p, i, onChange }: { p: Profile & { grants: Grant[]; account: AdminAccount | null }; i: number; onChange: () => void }) {
   const toast = useToast();
+  const { me } = useAuth();
+  const acc = p.account;
+  const self = me?.profile.id === p.id;
+  // Blokir/buka blokir & tautan reset lewat edge function (service role). Commander tidak pernah melihat atau mengetik password pengguna.
+  const account = (action: 'ban' | 'unban' | 'reset') => run('acc' + action, async () => {
+    if (action === 'ban' && note.trim().length < 5) throw new Error('Tulis alasan blokir (min. 5 karakter) di kolom catatan.');
+    if (action === 'ban' && !confirm(`Blokir login ${p.email}? Semua peran tetap tercatat; akun tidak bisa masuk sampai dibuka lagi.`)) return null;
+    const { data } = await sb.auth.getSession();
+    const r = await callEdge<{ ok?: boolean }>('st-admin-user', { action, user_id: p.id, reason: note.trim() || null }, data.session?.access_token);
+    if (r.status !== 200) throw new Error(r.data.error ?? 'Gagal memproses.');
+    return action;
+  }, (a) => { if (!a) return; toast(a === 'reset' ? `Tautan atur ulang password dikirim ke ${p.email}.` : a === 'ban' ? 'Akun diblokir — tidak bisa login.' : 'Blokir dibuka.'); setNote(''); onChange(); }, (m) => toast(m, 'err'));
   const [edit, setEdit] = useState(false);
   const [role, setRole] = useState<Role>('ranger');
   const [note, setNote] = useState('');
@@ -88,7 +110,8 @@ function PersonCard({ p, i, onChange }: { p: Profile & { grants: Grant[] }; i: n
     <article className="st-person" style={{ ['--i' as string]: i }}>
       <header>
         <span className="st-avatar" aria-hidden="true">{(p.display_name || p.email || '?').slice(0, 2).toUpperCase()}</span>
-        <span><b>{p.display_name || '—'}</b> {p.is_demo && <Badge tone="warn">DEMO</Badge>}<small>{p.email}</small></span>
+        <span><b>{p.display_name || '—'}</b> {p.is_demo && <Badge tone="warn">DEMO</Badge>} {acc?.banned_until && <Badge tone="danger">DIBLOKIR</Badge>}
+          <small>{p.email}{acc ? ` · login terakhir ${acc.last_sign_in_at ? ago(acc.last_sign_in_at) : 'belum pernah'}${acc.email_confirmed ? '' : ' · email belum diverifikasi'}` : ''}</small></span>
         <Btn size="sm" kind="quiet" onClick={() => setEdit((e) => !e)} aria-expanded={edit}>{edit ? 'Tutup' : 'Kelola'}</Btn>
       </header>
       <div className="st-row">{active.length ? active.map((g) => <span key={g.id} className={`st-rolechip ${g.status === 'suspended' ? 'is-off' : ''}`}>{ROLE[g.role].label}{g.status === 'suspended' && ' · ditangguhkan'}</span>) : <span className="st-muted st-small">Tanpa peran aktif</span>}</div>
@@ -109,6 +132,13 @@ function PersonCard({ p, i, onChange }: { p: Profile & { grants: Grant[] }; i: n
             <Select label="Tambah peran (REC-08)" value={role} onChange={setRole} options={PRO.map((r) => [r, ROLE[r].label])} />
             <Btn onClick={() => set(role, 'active')} busy={busy === role + 'active'}><I.plus size={14} />Beri peran</Btn>
           </div>
+          <div className="st-row">
+            <Btn size="sm" onClick={() => account('reset')} busy={busy === 'accreset'}><I.key size={14} />Kirim tautan atur ulang password</Btn>
+            {!self && !p.grants.some((g) => g.role === 'commander' && g.status === 'active') && (acc?.banned_until
+              ? <Btn size="sm" onClick={() => account('unban')} busy={busy === 'accunban'}>Buka blokir login</Btn>
+              : <Btn size="sm" kind="danger" onClick={() => account('ban')} busy={busy === 'accban'}>Blokir login</Btn>)}
+          </div>
+          <p className="st-hint">Password dibuat sendiri oleh pemilik akun lewat tautan email — Commander tidak bisa melihat atau mengisinya.</p>
         </div>
       )}
     </article>

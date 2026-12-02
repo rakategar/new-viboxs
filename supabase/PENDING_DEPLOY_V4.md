@@ -170,3 +170,12 @@ Do these checks with the demo accounts (credentials are in the internal RAHASIA 
 - Matriks 302 ID: 231 PASS · 39 HOLD · 28 BLOCKED · 4 NOT_RUN · 0 FAIL (P0/P00: 149 PASS, 20 BLOCKED, 7 HOLD, 1 NOT_RUN). File hasil di folder dokumen v2 (tidak di-commit).
 - Advisor keamanan: hanya fungsi publik yang disengaja + tabel deny-all; leaked password protection masih OFF (TINDAKAN_ANDA A3).
 - Vercel: 4 proyek READY di 41b958c. Langkah penutup QA untuk Anda: TINDAKAN_ANDA bagian F.
+
+## v4.1 — DOKU QRIS, pencairan manual, CMS Commander, manajemen akun (DITERAPKAN 2 Des 2026)
+
+- Migrasi `20261202a_doku_withdrawals_cms.sql` diterapkan (termasuk `grant execute on is_admin() to anon` — kebijakan baca katalog publik memanggilnya).
+- Edge: `edu-checkout` v6 (DOKU Checkout, `payment_method_types: ["QRIS"]`), `edu-order` v5 (DOKU Check Status), `doku-webhook` v1 (baru, verify_jwt off), `midtrans-webhook` v11 (stub 410), `st-admin-user` v1 (baru; ban/unban/reset oleh Commander).
+- Secret yang dibutuhkan: `DOKU_CLIENT_ID`, `DOKU_SECRET_KEY`, `DOKU_IS_PRODUCTION`. Tanpa itu `doku-webhook` menjawab 503 dan checkout berbayar tetap tertutup (flag `edu_payments_enabled` juga OFF).
+- Payout otomatis: flag `automatic_payouts` OFF, cron `st-payout-dispatch` dihapus; fungsi WP07 tetap ada (tes 48/48).
+- Tes: `v41_withdrawal_doku_cms.sql` 36/36, `commander_mfa` 14/14 (35 RPC ber-MFA), `edu_commerce_transitions` 12/12 + 6/6, `v4_beneficiary_payout` 48/48 (semua rollback di produksi).
+- Akun demo `@demo.viboxs.com` dihapus (cascade: 1 perusahaan demo, 1 draf demo).

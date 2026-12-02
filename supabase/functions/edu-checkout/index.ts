@@ -1,8 +1,8 @@
 // Checkout EDU — satu backend untuk guest (edu.viboxs.com) dan member (studio.viboxs.com).
 // POST /functions/v1/edu-checkout  { slug, name, email, phone?, idempotency_key, member?: boolean, qa?: boolean, _hp? }
-// Harga & status program dibaca dari DB lewat edu_create_order (bukan dari klien). Program berbayar → Snap Midtrans (hosted).
-// Status bayar TIDAK pernah ditentukan di sini: hanya midtrans-webhook / edu-order (cek status server-ke-server).
-// Secret: MIDTRANS_SERVER_KEY, MIDTRANS_IS_PRODUCTION ("true"/"false"); opsional SMTP_* & EDU_LINK_SECRET untuk email akses.
+// Harga & status program dibaca dari DB lewat edu_create_order (bukan dari klien). Program berbayar → DOKU Checkout (hosted), kanal QRIS saja.
+// Status bayar TIDAK pernah ditentukan di sini: hanya doku-webhook / edu-order (Check Status API server-ke-server).
+// Secret: DOKU_CLIENT_ID, DOKU_SECRET_KEY, DOKU_IS_PRODUCTION ("true"/"false"); opsional SMTP_* & EDU_LINK_SECRET untuk email akses.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 import nodemailer from 'npm:nodemailer@6.9.16';
 
@@ -20,6 +20,25 @@ const cors = (o: string | null) => ({
 const json = (b: unknown, s: number, o: string | null) => new Response(JSON.stringify(b), { status: s, headers: { ...cors(o), 'Content-Type': 'application/json' } });
 const str = (v: unknown, max = 200) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const hex = (b: ArrayBuffer) => Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, '0')).join('');
+const b64 = (b: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(b)));
+const enc = (t: string) => new TextEncoder().encode(t);
+
+/** DOKU non-SNAP: Signature = "HMACSHA256=" + base64(HMAC-SHA256(secret, Client-Id/Request-Id/Request-Timestamp/Request-Target[/Digest])). */
+async function dokuFetch(method: 'GET' | 'POST', target: string, body?: string) {
+  const id = (Deno.env.get('DOKU_CLIENT_ID') ?? '').trim(), secret = (Deno.env.get('DOKU_SECRET_KEY') ?? '').trim();
+  const base = Deno.env.get('DOKU_IS_PRODUCTION') === 'true' ? 'https://api.doku.com' : 'https://api-sandbox.doku.com';
+  const rid = crypto.randomUUID(), ts = new Date().toISOString().slice(0, 19) + 'Z';
+  const lines = [`Client-Id:${id}`, `Request-Id:${rid}`, `Request-Timestamp:${ts}`, `Request-Target:${target}`];
+  if (body !== undefined) lines.push(`Digest:${b64(await crypto.subtle.digest('SHA-256', enc(body)))}`);
+  const k = await crypto.subtle.importKey('raw', enc(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = 'HMACSHA256=' + b64(await crypto.subtle.sign('HMAC', k, enc(lines.join('\n'))));
+  return fetch(base + target, {
+    method, body, signal: AbortSignal.timeout(15000),
+    headers: { 'Client-Id': id, 'Request-Id': rid, 'Request-Timestamp': ts, Signature: sig, ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
+  });
+}
+/** 08xx / +62xx → 62xx (format DOKU {calling_code}{number}); selain itu dihilangkan. */
+const phone62 = (v: string) => { const d = v.replace(/\D/g, '').replace(/^0/, '62'); return /^62\d{8,13}$/.test(d) ? d : undefined; };
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 
 /** Pesan aman untuk pengguna dari kode error RPC. */
@@ -66,8 +85,8 @@ Deno.serve(async (req) => {
 
   const sb = createClient(SB_URL, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
   const local = !!origin && LOCAL.test(origin);
-  const production = Deno.env.get('MIDTRANS_IS_PRODUCTION') === 'true';
-  const serverKey = (Deno.env.get('MIDTRANS_SERVER_KEY') ?? '').trim();
+  const production = Deno.env.get('DOKU_IS_PRODUCTION') === 'true';
+  const configured = !!(Deno.env.get('DOKU_CLIENT_ID') ?? '').trim() && !!(Deno.env.get('DOKU_SECRET_KEY') ?? '').trim();
 
   // Member: identitas dari JWT Studio, bukan dari body. Email wajib terverifikasi.
   let buyer: string | null = null, email = str(p.email).toLowerCase(), member = false;
@@ -86,9 +105,9 @@ Deno.serve(async (req) => {
 
   const { data: flag } = await sb.from('st_flags').select('enabled').eq('key', 'edu_payments_enabled').maybeSingle();
   // Header Origin bisa dipalsukan → "lokal" tidak pernah membuka pembayaran. Mode sandbox hanya untuk fixture QA
-  // (data.qa = true, tidak terbit); program publik berbayar hanya bila flag ON *dan* Midtrans mode production.
+  // (data.qa = true, tidak terbit); program publik berbayar hanya bila flag ON *dan* DOKU mode production.
   const qa = p.qa === true && !production;
-  const allowPaid = !!serverKey && (qa || (production && flag?.enabled === true));
+  const allowPaid = configured && (qa || (production && flag?.enabled === true));
   const base = member ? (local ? origin! : STUDIO) : (origin && (origin === EDU || local) ? origin : EDU);
   const slug = str(p.slug, 120);
 
@@ -111,28 +130,24 @@ Deno.serve(async (req) => {
   if (o.existing) return json({ order_no: o.order_no, status: o.status, redirect_url: o.redirect_url ?? null, existing: true }, 200, origin);
 
   if (o.status === 'PAYMENT_PENDING') {
-    const snapUrl = production ? 'https://app.midtrans.com/snap/v1/transactions' : 'https://app.sandbox.midtrans.com/snap/v1/transactions';
+    const amount = Math.round(Number(o.cash));
     try {
-      const r = await fetch(snapUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json', Accept: 'application/json', Authorization: `Basic ${btoa(`${serverKey}:`)}`,
-          'X-Override-Notification': `${SB_URL}/functions/v1/midtrans-webhook`,
+      const body = JSON.stringify({
+        order: {
+          amount, invoice_number: o.order_no, currency: 'IDR', language: 'ID', auto_redirect: true, callback_url: orderPage, callback_url_result: orderPage,
+          line_items: [{ id: slug.slice(0, 64), name: String(o.item).slice(0, 255), price: amount, quantity: 1 }],
         },
-        body: JSON.stringify({
-          transaction_details: { order_id: o.order_no, gross_amount: Math.round(Number(o.cash)) },
-          item_details: [{ id: slug.slice(0, 50), price: Math.round(Number(o.cash)), quantity: 1, name: String(o.item).slice(0, 50) }],
-          customer_details: { first_name: str(p.name, 50), email, phone: str(p.phone, 20) || undefined },
-          callbacks: { finish: orderPage },
-          expiry: { unit: 'minute', duration: 60 },
-        }),
-        signal: AbortSignal.timeout(15000),
+        payment: { payment_due_date: 60, payment_method_types: ['QRIS'] },
+        customer: { id: (buyer ?? email).slice(0, 50), name: str(p.name, 255), email, phone: phone62(str(p.phone, 30)) },
+        additional_info: { override_notification_url: `${SB_URL}/functions/v1/doku-webhook` },
       });
+      const r = await dokuFetch('POST', '/checkout/v1/payment', body);
       const j = await r.json().catch(() => ({}));
-      if (!r.ok || !j.redirect_url) throw new Error(`snap ${r.status}: ${JSON.stringify(j.error_messages ?? j).slice(0, 200)}`);
-      await sb.rpc('edu_set_gateway', { p_order_no: o.order_no, p_env: production ? 'production' : 'sandbox', p_redirect: j.redirect_url, p_error: null });
-      await sb.from('edu_payment_events').insert({ order_no: o.order_no, order_id: o.order_id, source: 'checkout', verified: false, transition: 'snap_created', payload: { env: production ? 'production' : 'sandbox' } });
-      return json({ order_no: o.order_no, status: o.status, access_token: o.access_token, redirect_url: j.redirect_url }, 200, origin);
+      const url = j?.response?.payment?.url;
+      if (!r.ok || !url) throw new Error(`doku ${r.status}: ${JSON.stringify(j?.message ?? j?.error ?? j).slice(0, 200)}`);
+      await sb.rpc('edu_set_gateway', { p_order_no: o.order_no, p_env: production ? 'production' : 'sandbox', p_redirect: url, p_error: null });
+      await sb.from('edu_payment_events').insert({ order_no: o.order_no, order_id: o.order_id, source: 'checkout', verified: false, transition: 'checkout_created', payload: { env: production ? 'production' : 'sandbox', channel: 'QRIS' } });
+      return json({ order_no: o.order_no, status: o.status, access_token: o.access_token, redirect_url: url }, 200, origin);
     } catch (e) {
       console.error(e);
       await sb.rpc('edu_set_gateway', { p_order_no: o.order_no, p_env: null, p_redirect: null, p_error: String(e) });

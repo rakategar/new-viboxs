@@ -39,8 +39,19 @@ export interface Payment { id: string; payable_id: string; amount: number; refer
 export interface MyBeneficiary { id: string; holder_name: string; bank_code: string; bank_name: string; account_masked: string; kind: 'personal' | 'organization'; has_tax_id: boolean;
   verify_status: 'unverified' | 'pending' | 'verified' | 'failed'; verify_source: 'provider' | 'manual' | null; provider_account_name: string | null; verify_note: string | null;
   verified_at: string | null; hold_until: string | null; changed_at: string; version: number }
-export interface PayoutSummary { agreed: number; earned: number; payable: number; payout_pending: number; paid: number; reversal: number;
+export type WithdrawalStatus = 'REQUESTED' | 'PROCESSING' | 'PAID' | 'REJECTED' | 'CANCELLED';
+export interface MyWithdrawal { id: string; code: string; amount: number; fee: number; net: number; status: WithdrawalStatus; due_at: string; created_at: string;
+  paid_at: string | null; reason: string | null; reference_masked: string | null }
+export interface PayoutSummary { agreed: number; earned: number; payable: number; on_hold: number; payout_pending: number; paid: number; reversal: number;
+  withdraw: { enabled: boolean; fee: number; min: number; sla_workdays: number }; withdrawals: MyWithdrawal[];
   payouts: { id: string; label: string; amount: number; created_at: string; settled_at: string | null; status: 'QUEUED' | 'PROCESSING' | 'MANUAL' | 'PAID' | 'DELAYED' }[] }
+/** Baris antrean pencairan untuk Commander (st_withdrawals_admin). */
+export interface WithdrawalAdmin { id: string; code: string; person_id: string; name: string; email: string | null; amount: number; fee: number; net: number;
+  status: WithdrawalStatus; open: boolean; overdue: boolean; due_at: string; created_at: string; note: string | null; reason: string | null; reference: string | null;
+  paid_at: string | null; processed_at: string | null; proof_path: string | null;
+  beneficiary: { id: string; bank_name: string; bank_code: string; account_masked: string; holder_name: string; verify_status: string; changed: boolean };
+  items: { label: string; amount: number }[] | null }
+export interface AdminAccount { id: string; email: string | null; created_at: string; last_sign_in_at: string | null; email_confirmed: boolean; banned_until: string | null; is_admin: boolean }
 export interface Payout { id: string; payable_id: string; person_id: string; beneficiary_id: string | null; beneficiary_version: number | null; amount: number;
   status: 'QUEUED' | 'PAYOUT_PROCESSING' | 'PAID' | 'PAYOUT_FAILED' | 'MANUAL_PROCESSING' | 'CANCELLED'; provider: string; provider_ref: string | null; provider_status: string | null;
   idem_key: string; attempts: number; last_error: string | null; manual_reason: string | null; note: string | null; frozen: boolean; approved_by_commander: string | null;

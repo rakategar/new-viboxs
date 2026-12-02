@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { PATHS, STATUS, TYPE, priceOf, type ProgType, type Program, type StatusCode, isDigital } from '../lib/data';
-import { getContent, sb, setContent, type ProgramRow } from './sb';
+import { getContent, sb, setContent, uploadCover, type ProgramRow } from './sb';
 import { Area, Card, Empty, I, PageHead, Select, StringList, Text, Toggle, ago, useToast } from './ui';
 import type { HomeContent } from '../lib/data';
 
@@ -26,7 +26,7 @@ export default function Programs() {
   const [featured, setFeatured] = useState<string[]>([]);
   const [q, setQ] = useState('');
   const [ft, setFt] = useState<'all' | ProgType>('all');
-  const [edit, setEdit] = useState<{ p: Program; published: boolean; isNew: boolean; orig?: string } | null>(null);
+  const [edit, setEdit] = useState<{ p: Program; published: boolean; isNew: boolean; orig?: string; id?: string; studio?: boolean } | null>(null);
 
   const load = useCallback(async () => {
     const [{ data, error }, home] = await Promise.all([sb.from('edu_programs').select('*').order('position'), getContent<Partial<HomeContent>>('home')]);
@@ -60,12 +60,16 @@ export default function Programs() {
     const ia = all.indexOf(a), ib = all.indexOf(b);
     [all[ia], all[ib]] = [all[ib], all[ia]];
     setRows(all);
-    const { error } = await sb.from('edu_programs').upsert(all.map((r, k) => ({ slug: r.slug, data: r.data, published: r.published, position: k })));
-    if (error) { toast(error.message, 'err'); load(); }
+    // Hanya kolom position yang ditulis — jangan menimpa isi program yang mungkin baru diubah di tab lain.
+    const changed = all.map((r, k) => ({ r, k })).filter(({ r, k }) => r.position !== k);
+    const res = await Promise.all(changed.map(({ r, k }) => sb.from('edu_programs').update({ position: k }).eq('id', r.id)));
+    const err = res.find((x) => x.error)?.error;
+    if (err) toast(err.message, 'err');
+    load();
   }
   async function remove(r: ProgramRow) {
-    if (!confirm(`Hapus “${r.data.title}” permanen? Tindakan ini tidak bisa dibatalkan. (Pilih “Sembunyikan” bila hanya ingin menurunkan dari situs.)`)) return;
-    const { error } = await sb.from('edu_programs').delete().eq('slug', r.slug);
+    if (!confirm(`Hapus “${r.data.title}” permanen? Tindakan ini tidak bisa dibatalkan. (Pilih “Sembunyikan” bila hanya ingin menurunkan dari situs.)${r.draft_id ? '\n\nProgram ini berasal dari Contributor di Studio — kontributor akan melihat status “gagal tayang”.' : ''}`)) return;
+    const { error } = await sb.from('edu_programs').delete().eq('id', r.id);
     if (error) toast(error.message, 'err'); else { toast('Program dihapus.'); load(); }
   }
   const duplicate = (r: ProgramRow) => setEdit({ p: { ...structuredClone(r.data), slug: `${r.slug}-salinan`, title: `${r.data.title} (salinan)` }, published: false, isNew: true });
@@ -77,13 +81,12 @@ export default function Programs() {
     if (edit.isNew && rows?.some((r) => r.slug === p.slug)) { toast('Slug sudah dipakai program lain.', 'err'); return; }
     // bersihkan nilai kosong agar data rapi
     const clean = Object.fromEntries(Object.entries(p).filter(([, v]) => v !== '' && v !== undefined && !(Array.isArray(v) && v.length === 0))) as unknown as Program;
-    const position = edit.isNew ? (rows?.length ?? 0) : rows?.find((r) => r.slug === edit.orig)?.position ?? 0;
-    if (!edit.isNew && edit.orig && edit.orig !== p.slug) {
-      const { error } = await sb.from('edu_programs').delete().eq('slug', edit.orig);
-      if (error) { toast(error.message, 'err'); return; }
-    }
-    const { error } = await sb.from('edu_programs').upsert({ slug: p.slug, data: clean, published: edit.published, position });
-    if (error) { toast(error.message, 'err'); return; }
+    if (edit.orig !== p.slug && rows?.some((r) => r.slug === p.slug)) { toast('Slug sudah dipakai program lain.', 'err'); return; }
+    // Edit = UPDATE berdasarkan id: id kanonis, tautan draft Studio, order & entitlement tetap utuh (dulu: hapus + buat ulang).
+    const { error } = edit.isNew
+      ? await sb.from('edu_programs').insert({ slug: p.slug, data: clean, published: edit.published, position: rows?.length ?? 0 })
+      : await sb.from('edu_programs').update({ slug: p.slug, data: clean, published: edit.published }).eq('id', edit.id!);
+    if (error) { toast(error.message.includes('terkunci') ? 'Slug program dari Contributor Studio tidak bisa diubah (permalink & riwayat order).' : error.message, 'err'); return; }
     toast(edit.isNew ? 'Program dibuat.' : 'Perubahan program tersimpan.');
     setEdit(null); load();
   }
@@ -118,7 +121,7 @@ export default function Programs() {
                 {list.map((r, i) => (
                   <tr key={r.slug} className={r.published ? '' : 'is-muted'}>
                     <td>
-                      <button type="button" className="adm-tlink" onClick={() => setEdit({ p: structuredClone(r.data), published: r.published, isNew: false, orig: r.slug })}>{r.data.title}</button>
+                      <button type="button" className="adm-tlink" onClick={() => setEdit({ p: structuredClone(r.data), published: r.published, isNew: false, orig: r.slug, id: r.id, studio: !!r.draft_id })}>{r.data.title}</button>
                       <span className="adm-muted adm-small">{TYPE[r.data.type]} · /{r.slug} · diubah {ago(r.updated_at)}</span>
                     </td>
                     <td><span className={`adm-pill adm-pill--${STATUS[r.data.status]?.tone}`}>{STATUS[r.data.status]?.label ?? r.data.status}</span></td>
@@ -131,7 +134,7 @@ export default function Programs() {
                     <td className="adm-row-act">
                       <button type="button" className="adm-icon" disabled={i === 0 || ft !== 'all' || !!q} onClick={() => reorder(i, -1)} aria-label="Naikkan"><I.up size={15} /></button>
                       <button type="button" className="adm-icon" disabled={i === list.length - 1 || ft !== 'all' || !!q} onClick={() => reorder(i, 1)} aria-label="Turunkan"><I.down size={15} /></button>
-                      <button type="button" className="adm-icon" onClick={() => setEdit({ p: structuredClone(r.data), published: r.published, isNew: false, orig: r.slug })} aria-label="Edit"><I.edit size={15} /></button>
+                      <button type="button" className="adm-icon" onClick={() => setEdit({ p: structuredClone(r.data), published: r.published, isNew: false, orig: r.slug, id: r.id, studio: !!r.draft_id })} aria-label="Edit"><I.edit size={15} /></button>
                       <button type="button" className="adm-icon" onClick={() => duplicate(r)} aria-label="Duplikat"><I.copy size={15} /></button>
                       <button type="button" className="adm-icon adm-icon--danger" onClick={() => remove(r)} aria-label="Hapus"><I.trash size={15} /></button>
                     </td>
@@ -149,7 +152,7 @@ export default function Programs() {
 }
 
 /* ---------------- editor program ---------------- */
-type EditState = { p: Program; published: boolean; isNew: boolean; orig?: string };
+type EditState = { p: Program; published: boolean; isNew: boolean; orig?: string; id?: string; studio?: boolean };
 function Editor({ edit, setEdit, onSave }: { edit: EditState; setEdit: (e: EditState | null) => void; onSave: () => void }) {
   const p = edit.p;
   const set = (patch: Partial<Program>) => setEdit({ ...edit, p: { ...p, ...patch } });
@@ -167,7 +170,9 @@ function Editor({ edit, setEdit, onSave }: { edit: EditState; setEdit: (e: EditS
         <Card title="Dasar">
           <div className="adm-form">
             <Text wide label="Judul" value={p.title} onChange={(v) => set({ title: v, ...(edit.isNew ? { slug: slugify(v) } : {}) })} />
-            <Text label="Slug (alamat URL)" value={p.slug} onChange={(v) => set({ slug: v })} hint={`${ebook ? '/digital-library/' : '/programs/'}${slugify(p.slug || p.title) || '…'}`} />
+            {edit.studio
+              ? <Text label="Slug (alamat URL)" value={p.slug} onChange={() => {}} hint="Terkunci: program dari Contributor Studio (permalink & riwayat order)." />
+              : <Text label="Slug (alamat URL)" value={p.slug} onChange={(v) => set({ slug: v })} hint={`${ebook ? '/digital-library/' : '/programs/'}${slugify(p.slug || p.title) || '…'}${edit.isNew ? '' : ' · mengubah slug memutus tautan lama'}`} />}
             <Select label="Tipe" value={p.type} onChange={(v) => set({ type: v, status: isDigital(v) ? 'AVAILABLE' : p.status === 'AVAILABLE' ? 'OPEN' : p.status })} options={Object.entries(TYPE) as [ProgType, string][]} />
             <Select label="Jalur belajar" value={p.path} onChange={(v) => set({ path: v })} options={PATHS.map((x) => [x.id, x.name] as [string, string])} />
             <Select label="Status" value={p.status} onChange={(v) => set({ status: v })} options={STATUS_OPTS(p.type)} hint={STATUS[p.status]?.note} />
@@ -177,6 +182,7 @@ function Editor({ edit, setEdit, onSave }: { edit: EditState; setEdit: (e: EditS
             <StringList label="Tag (untuk pencarian)" items={p.tags ?? []} onChange={(v) => set({ tags: v })} />
             {!p.free && <Text label="Harga (Rupiah)" type="number" value={p.price ? String(p.price) : ''} onChange={(v) => { const n = Math.round(Number(v)); set({ price: Number.isFinite(n) && n > 0 ? n : undefined }); }} hint="Bilangan bulat tanpa titik, mis. 150000. Hanya harga yang sudah disetujui." />}
             <Text label="Nama kontributor" value={p.facilitator} onChange={(v) => set({ facilitator: v })} hint="Isi hanya setelah kontributor menyetujui publikasi namanya." />
+            <CoverField p={p} set={set} ebook={ebook} />
           </div>
           <div className="adm-toggles">
             <Toggle label="Tayang di situs" checked={edit.published} onChange={(v) => setEdit({ ...edit, published: v })} />
@@ -206,7 +212,6 @@ function Editor({ edit, setEdit, onSave }: { edit: EditState; setEdit: (e: EditS
               <Text label="Versi" value={p.version} onChange={(v) => set({ version: v })} />
               <Text label="Jumlah halaman" value={p.pages} onChange={(v) => set({ pages: v })} />
               <Text wide label="Penulis" value={p.author} onChange={(v) => set({ author: v })} />
-              <Text wide label="URL sampul" value={p.cover} onChange={(v) => set({ cover: v })} hint="Gambar berhak pakai (https). Kosong = sampul tipografi." />
               <StringList label="Daftar isi" items={p.toc ?? []} onChange={(v) => set({ toc: v })} />
             </div>
           </Card>
@@ -224,5 +229,29 @@ function Editor({ edit, setEdit, onSave }: { edit: EditState; setEdit: (e: EditS
         )}
       </div>
     </div>
+  );
+}
+
+/** Sampul/poster: unggah ke edu-media (publik) atau tempel URL https. Gambar wajib berhak pakai. */
+function CoverField({ p, set, ebook }: { p: Program; set: (x: Partial<Program>) => void; ebook: boolean }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  async function pick(f: File | undefined) {
+    if (!f) return;
+    setBusy(true);
+    try { set({ cover: await uploadCover(f), coverRatio: p.coverRatio ?? (ebook ? '4:5' : '16:9') }); toast('Sampul terunggah. Simpan program untuk menerapkan.'); }
+    catch (e) { toast((e as Error).message, 'err'); }
+    setBusy(false);
+  }
+  return (
+    <>
+      <Text wide label="Sampul / poster" value={p.cover} onChange={(v) => set({ cover: v })} hint={`URL https atau unggah file. Rasio ${ebook ? '4:5' : '16:9'}. Kosong = sampul tipografi.`} />
+      <div className="adm-field">
+        <label htmlFor="adm-cover">Unggah gambar (PNG/JPG/WebP ≤5 MB)</label>
+        <input id="adm-cover" type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ''; }} />
+        {p.cover && <img src={p.cover} alt="" style={{ maxWidth: 220, marginTop: 8, borderRadius: 8 }} />}
+      </div>
+      <Text label="Teks alternatif sampul" value={p.coverAlt} onChange={(v) => set({ coverAlt: v })} hint="Deskripsi singkat gambar untuk pembaca layar." />
+    </>
   );
 }

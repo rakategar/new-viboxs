@@ -3,16 +3,17 @@ import { useAction, useLoad } from '../../lib/hooks';
 import { PAY_STATUS, SCHEDULE, ago, fmtDate, rupiah } from '../../lib/labels';
 import { sb, must, rpc, sendOutbox, type Payable, type Payment } from '../../lib/sb';
 import { Area, Btn, Dialog, Empty, I, KV, Loaded, PageHead, Select, StatusBadge, Stat, Tabs, Text, useToast } from '../../ui/kit';
-import { Beneficiaries, FinanceStaff, PayoutQueue, PayoutSettingsCard, uploadProof } from './PayoutOps';
+import { Beneficiaries, uploadProof } from './PayoutOps';
+import Withdrawals from './Withdrawals';
 
-/** CMD-07: liabilities → approve → catat transfer manual + bukti. Klik tombol ≠ uang terkirim. */
+/** CMD-07: honor disetujui → penerima mengajukan pencairan → Commander transfer manual + bukti. Klik tombol ≠ uang terkirim. */
 export default function Payouts() {
-  const [sec, setSec] = useState<'payable' | 'queue' | 'accounts' | 'settings'>('payable');
+  const [sec, setSec] = useState<'withdrawals' | 'payable' | 'accounts'>('withdrawals');
   return (
     <div className="st-page-in">
-      <PageHead eyebrow="CMD-07 · Finance & Payouts" title="Payable & payout" desc="Disetujui ≠ dibayar. Lunas hanya setelah konfirmasi provider (Midtrans Iris) atau transfer manual dengan bukti. Payout otomatis OFF sampai diaktifkan di Pengaturan." />
-      <Tabs label="Bagian" value={sec} onChange={setSec} tabs={[['payable', 'Payable'], ['queue', 'Antrean payout'], ['accounts', 'Rekening penerima'], ['settings', 'Pengaturan']]} />
-      {sec === 'payable' ? <PayableList /> : sec === 'queue' ? <PayoutQueue /> : sec === 'accounts' ? <Beneficiaries /> : <><PayoutSettingsCard /><FinanceStaff /></>}
+      <PageHead eyebrow="CMD-07 · Finance & Payouts" title="Payable & pencairan" desc="Disetujui ≠ dibayar. Payout otomatis dinonaktifkan: Ranger & Contributor mengajukan pencairan, Commander mentransfer manual dengan bukti bank dalam 3 hari kerja." />
+      <Tabs label="Bagian" value={sec} onChange={setSec} tabs={[['withdrawals', 'Pengajuan pencairan'], ['payable', 'Payable'], ['accounts', 'Rekening penerima']]} />
+      {sec === 'withdrawals' ? <Withdrawals /> : sec === 'payable' ? <PayableList /> : <Beneficiaries />}
     </div>
   );
 }
@@ -77,8 +78,6 @@ function PayDialog({ p, onClose, onDone }: { p: Payable & { name: string; paid: 
   const decide = (ok: boolean) => run(ok ? 'a' : 'r', () => rpc('st_payable_decide', { p_id: p.id, p_approve: ok, p_note: note || null }), () => onDone(ok ? 'Payable disetujui — status belum dibayar sampai transfer dicatat.' : 'Payable ditolak dengan alasan.'), (e) => toast(e, 'err'));
   // Bukti transfer (v4 WP03): bucket privat st-proofs/payments/<payable>/…, hanya Commander/Finance; file tidak bisa ditimpa;
   // hash SHA-256 + versi dicatat (V4-BP-005). Penerima hanya melihat status, nominal, tanggal & referensi tersamar.
-  const queue = () => run('q', () => rpc('st_payout_request', { p_payable: p.id, p_amount: Number(amount), p_note: note || null }),
-    () => onDone('Payout diajukan ke antrean — menunggu persetujuan Finance (orang lain) dan 7 gate.'), (e) => toast(e, 'err'));
   const record = () => run('pay', async () => {
     const rest = Number(p.amount) - p.paid;
     if (!(Number(amount) > 0) || Number(amount) > rest) throw new Error(`Nominal harus 1–${rest}.`);
@@ -106,8 +105,8 @@ function PayDialog({ p, onClose, onDone }: { p: Payable & { name: string; paid: 
             <Text label="Referensi / bukti transfer" value={ref} onChange={setRef} wide placeholder="mis. nomor referensi bank" hint="Jangan tempel nomor rekening lengkap. Pembayaran sebagian didukung." />
             <Select label="Metode" value={method} onChange={setMethod} options={[['bank_transfer', 'Transfer bank'], ['ewallet', 'E-wallet'], ['other', 'Lainnya']]} />
             <div className="st-field"><label htmlFor="pf">Bukti transfer (gambar/PDF, ≤5 MB)</label><input id="pf" type="file" accept="image/png,image/jpeg,image/webp,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /><small className="st-muted">Bukti hanya untuk Commander/Finance; penerima tidak dapat melihat atau mengunduh. File tidak bisa ditimpa — koreksi disimpan sebagai versi baru.</small></div>
-            <div className="st-form__act"><Btn onClick={queue} busy={busy === 'q'}><I.wallet size={16} />Ajukan payout (antrean)</Btn><Btn kind="primary" onClick={record} busy={busy === 'pay'}>Catat transfer manual</Btn></div>
-            <p className="st-hint">“Ajukan payout” memakai nominal di atas: dikirim otomatis lewat Iris bila semua gate lolos, selain itu menjadi Manual Processing.</p>
+            <div className="st-form__act"><Btn kind="primary" onClick={record} busy={busy === 'pay'}>Catat transfer manual</Btn></div>
+            <p className="st-hint">Biasanya penerima mengajukan pencairan sendiri (tab Pengajuan pencairan, biaya admin dipotong). Catat di sini hanya untuk transfer di luar pengajuan — tanpa biaya.</p>
           </div>
         )}
       </div>

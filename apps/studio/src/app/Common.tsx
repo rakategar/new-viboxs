@@ -81,6 +81,7 @@ export function Settings() {
           </div>
         </Card>
         <div className="st-stack">
+          <PasswordCard email={p.email ?? ''} />
           <Card title="Peran aktif" desc="Diberikan lewat undangan Commander atau self-register Learner.">
             <Loaded state={grants}>{(g) => <ul className="st-list">{g.map((x) => <li key={x.id}><span><b>{ROLE[x.role].label}</b><small>Sejak {fmtDate(x.created_at, false)}{x.note ? ` · ${x.note}` : ''}</small></span><StatusBadge map={GRANT_STATUS} value={x.status} /></li>)}</ul>}</Loaded>
           </Card>
@@ -100,6 +101,39 @@ export function Settings() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** Ganti password sendiri: konfirmasi password lama (masuk ulang) lalu simpan yang baru. Lupa password → tautan reset ke email. */
+function PasswordCard({ email }: { email: string }) {
+  const toast = useToast();
+  const [cur, setCur] = useState('');
+  const [next, setNext] = useState('');
+  const [again, setAgain] = useState('');
+  const { busy, run } = useAction();
+  const save = () => run('pw', async () => {
+    if (next.length < 8) throw new Error('Password baru minimal 8 karakter.');
+    if (next !== again) throw new Error('Ulangi password baru dengan sama persis.');
+    if (next === cur) throw new Error('Password baru harus berbeda dari yang lama.');
+    const { error: e1 } = await sb.auth.signInWithPassword({ email, password: cur });
+    if (e1) throw new Error('Password saat ini salah.');
+    const { error } = await sb.auth.updateUser({ password: next });
+    if (error) throw new Error(/weak|pwned|leaked/i.test(error.message) ? 'Password terlalu lemah atau pernah bocor. Pilih yang lain.' : error.message);
+  }, () => { setCur(''); setNext(''); setAgain(''); toast('Password diperbarui.'); }, (m) => toast(m, 'err'));
+  const forgot = () => run('rs', async () => {
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/reset` });
+    if (error) throw new Error(error.message);
+  }, () => toast(`Tautan atur ulang dikirim ke ${email}.`), (m) => toast(m, 'err'));
+  return (
+    <Card title="Keamanan akun" desc="Ganti password login Studio. VIBOXS tidak pernah meminta password lewat email atau WhatsApp.">
+      <form className="st-form" onSubmit={(e) => { e.preventDefault(); save(); }}>
+        <input type="email" autoComplete="username" value={email} readOnly hidden />
+        <Text label="Password saat ini" type="password" value={cur} onChange={setCur} autoComplete="current-password" />
+        <Text label="Password baru" type="password" value={next} onChange={setNext} autoComplete="new-password" hint="Minimal 8 karakter." />
+        <Text label="Ulangi password baru" type="password" value={again} onChange={setAgain} autoComplete="new-password" />
+        <div className="st-form__act"><Btn type="button" kind="quiet" onClick={forgot} busy={busy === 'rs'}>Lupa password?</Btn><Btn type="submit" kind="primary" busy={busy === 'pw'}><I.lock size={16} />Simpan password</Btn></div>
+      </form>
+    </Card>
   );
 }
 

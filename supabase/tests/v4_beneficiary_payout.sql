@@ -3,6 +3,7 @@
 -- Hasil 2026-11-30 (produksi setelah 20261130a+b, rollback): 48/48. Kasus V4-FA-009 awalnya gagal karena Finance (FINANCE_APPROVE) tak bisa melihat st_payouts → diperbaiki di 20261130b.
 -- 2026-12-01 (WP12): cek 'Ranger tak bisa memverifikasi' memanggil RPC dengan id acak (subquery ke tabel rekening
 -- ditolak lebih dulu oleh grant, sehingga guard RPC tak teruji). Guard RPC: 'Hanya Commander/Finance.' → 48/48.
+-- 2026-12-02 (v4.1): payout otomatis dinonaktifkan (cron dihapus), kerangka tetap; st_my_payout_summary + st_payout_inflight kini juga menghitung pengajuan pencairan → 48/48.
 begin;
 create temp table _r (t text, ok boolean, info text) on commit drop;
 grant all on _r to authenticated, anon, service_role;

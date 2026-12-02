@@ -13,22 +13,30 @@ import Inbox from './Inbox';
 import Settings from './Settings';
 import './admin.css';
 
-const isAdmin = (s: Session | null) => s?.user.app_metadata?.role === 'admin';
+/** Akses CMS = is_admin() di server: akun admin lama ATAU Commander aktif di Studio (v4.1). RLS memakai fungsi yang sama. */
+async function checkAdmin(s: Session | null) {
+  if (!s) return false;
+  if (s.user.app_metadata?.role === 'admin') return true;
+  const { data } = await sb.rpc('is_admin');
+  return data === true;
+}
 
 export default function Admin() {
   const [session, setSession] = useState<Session | null>(null);
+  const [admin, setAdmin] = useState(false);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
     applySeo({ origin: ORIGIN.edu, path: '/admin', title: 'Dashboard CMS — VIBOXS EDU', description: 'Dashboard pengelolaan konten VIBOXS EDU.', noindex: true });
     document.documentElement.classList.remove('agents-on');
-    sb.auth.getSession().then(({ data }) => { setSession(data.session); setReady(true); });
-    const { data } = sb.auth.onAuthStateChange((_e, s) => setSession(s));
+    const apply = async (s: Session | null) => { setAdmin(await checkAdmin(s)); setSession(s); setReady(true); };
+    sb.auth.getSession().then(({ data }) => apply(data.session));
+    const { data } = sb.auth.onAuthStateChange((_e, s) => { void apply(s); });
     return () => data.subscription.unsubscribe();
   }, []);
 
   if (!ready) return <div className="adm-boot">Memuat dashboard…</div>;
-  return <ToastHost>{isAdmin(session) ? <Shell email={session!.user.email ?? ''} /> : <Login />}</ToastHost>;
+  return <ToastHost>{session && admin ? <Shell email={session.user.email ?? ''} /> : <Login />}</ToastHost>;
 }
 
 /* ---------------- login ---------------- */
@@ -45,7 +53,7 @@ function Login() {
     setBusy(true); setErr('');
     const { data, error } = await sb.auth.signInWithPassword({ email: usernameToEmail(u), password: p });
     if (error) { setErr(error.message === 'Invalid login credentials' ? 'Username atau password salah.' : error.message); setBusy(false); return; }
-    if (!isAdmin(data.session)) { await sb.auth.signOut(); setErr('Akun ini tidak punya akses admin.'); }
+    if (!(await checkAdmin(data.session))) { await sb.auth.signOut(); setErr('Akun ini tidak punya akses CMS. Hanya Commander VIBOXS.'); }
     setBusy(false);
   }
 
@@ -59,7 +67,7 @@ function Login() {
         </div>
         {err && <div role="alert" className="adm-alert adm-alert--err">{err}</div>}
         <div className="adm-field">
-          <label htmlFor="adm-u">Username</label>
+          <label htmlFor="adm-u">Email Commander (atau username)</label>
           <input id="adm-u" autoComplete="username" value={u} onChange={(e) => setU(e.target.value)} autoFocus />
         </div>
         <div className="adm-field">

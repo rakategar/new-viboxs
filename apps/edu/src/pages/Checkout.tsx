@@ -27,7 +27,7 @@ function idemKey(slug: string, email: string) {
 
 /**
  * Checkout publik EDU (guest). Order dibuat server (edu-checkout) dari harga di database; program berbayar diteruskan
- * ke halaman pembayaran Midtrans. Status lunas TIDAK pernah ditentukan di klien — halaman /order membaca server (CHE-008).
+ * ke halaman pembayaran DOKU (QRIS). Status lunas TIDAK pernah ditentukan di klien — halaman /order membaca server (CHE-008).
  */
 export default function Checkout() {
   const { slug } = useParams();
@@ -117,7 +117,7 @@ export default function Checkout() {
                 {step === 'summary' && (
                   <section className="co-card">
                     <h1 className="co-h">Ringkasan pendaftaran</h1>
-                    <p className="body ink-muted">{p.free ? 'Periksa dulu apa yang kamu daftarkan. Program ini gratis — tidak ada tagihan.' : `Total yang dibayar ${priceOf(p)}. Pembayaran diproses Midtrans; akses terbuka setelah server menerima konfirmasi pembayaran.`}</p>
+                    <p className="body ink-muted">{p.free ? 'Periksa dulu apa yang kamu daftarkan. Program ini gratis — tidak ada tagihan.' : `Total yang dibayar ${priceOf(p)}. Pembayaran dengan QRIS diproses DOKU; akses terbuka setelah server menerima konfirmasi pembayaran.`}</p>
                     <ul className="ticks ticks--plain">
                       <li><Check size={18} />Yang kamu terima tertulis di halaman program</li>
                       <li><Check size={18} />{p.free ? 'Detail akses tampil di halaman konfirmasi dan dikirim ke emailmu' : 'Akses dibuka otomatis setelah pembayaran terverifikasi server'}</li>
@@ -167,7 +167,7 @@ export default function Checkout() {
                   <div><dt>Harga</dt><dd>{priceOf(p)}</dd></div>
                   <div className="is-total"><dt>Total</dt><dd>{priceOf(p)}</dd></div>
                 </dl>
-                {!p.free && <span className="xs-13 ink-muted">Dibayar lewat Midtrans (VA, e-wallet, QRIS, kartu). Jangan bayar ulang bila status masih menunggu — periksa di halaman order.</span>}
+                {!p.free && <span className="xs-13 ink-muted">Dibayar dengan QRIS lewat DOKU — scan dari aplikasi m-banking atau e-wallet apa pun. Jangan bayar ulang bila status masih menunggu — periksa di halaman order.</span>}
                 <Link to="/policies/refund" className="xs-13 strong">Kebijakan refund &amp; reschedule</Link>
               </aside>
             </div>

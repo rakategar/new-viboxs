@@ -27,7 +27,7 @@ export default function EduOrders() {
   const paid = useMemo(() => (s.data?.orders ?? []).filter((o) => PAID_STATES.includes(o.status) && !o.product.qa), [s.data]);
   return (
     <div className="st-page-in">
-      <PageHead eyebrow="EDU Commerce" title="Order & program EDU" desc="Status bayar hanya dari webhook Midtrans terverifikasi atau cek status server-ke-server. Refund dieksekusi di Midtrans/bank dulu, lalu dicatat di sini." />
+      <PageHead eyebrow="EDU Commerce" title="Order & program EDU" desc="Status bayar hanya dari webhook DOKU terverifikasi atau cek status server-ke-server. Refund dieksekusi di DOKU/bank dulu, lalu dicatat di sini." />
       {s.data?.overdue.length ? <div className="st-alert st-alert--warn">Summary sesi terlambat: {s.data.overdue.map((o) => `${o.title} (${o.contributor ?? 'kontributor'})`).join(', ')}. Asesmen webinar tertahan sampai summary masuk.</div> : null}
       <section className="st-stats st-stats--3">
         <Stat label="Order terbayar" value={s.data ? paid.length : null} hint="Tidak termasuk fixture QA" tone="ok" />
@@ -111,7 +111,7 @@ function OrderDialog({ o, onClose, onDone }: { o: EduOrder; onClose: () => void;
         </Loaded>
         {canRefund && (
           <div className="st-form">
-            <Text label="Nominal refund (Rp)" type="number" min={1} value={amount} onChange={setAmount} hint="Eksekusi refund di dashboard Midtrans / transfer bank lebih dulu." />
+            <Text label="Nominal refund (Rp)" type="number" min={1} value={amount} onChange={setAmount} hint="Eksekusi refund di dashboard DOKU / transfer bank lebih dulu." />
             <Area label="Alasan" value={reason} onChange={setReason} rows={2} />
             <div className="st-form__act"><Btn kind="danger" busy={busy === 'ref'} onClick={() => run('ref', () => rpc<string>('edu_record_refund', { p_order: o.id, p_amount: Number(amount), p_reason: reason }), (st) => onDone(`Refund tercatat — status ${st}. Akses & bagi hasil disesuaikan.`), (e) => toast(e, 'err'))}>Catat refund</Btn></div>
           </div>

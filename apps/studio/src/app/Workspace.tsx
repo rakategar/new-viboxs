@@ -72,7 +72,7 @@ function CommanderHome() {
             <li><span className="st-integ__dot is-ok" /><span><b>Services → Studio</b><small>Lead “Start a Mission” masuk otomatis ke inbox (idempoten per nomor referensi).</small></span><Badge tone="ok">Aktif</Badge></li>
             <li><span className="st-integ__dot is-ok" /><span><b>EDU → Studio</b><small>Pendaftar kolaborator EDU masuk sebagai aplikasi Trainer.</small></span><Badge tone="ok">Aktif</Badge></li>
             <li><span className="st-integ__dot is-ok" /><span><b>Studio → EDU</b><small>Program disetujui dikirim sebagai draft; status tayang mengikuti CMS EDU.</small></span><Badge tone="ok">Aktif</Badge></li>
-            <li><span className="st-integ__dot is-warn" /><span><b>EDU order & enrollment</b><small>Order & webhook Midtrans terpasang. Pembayaran online menunggu flag edu_payments_enabled dan uji bayar sukses.</small></span><Badge tone="warn">Menunggu aktivasi</Badge></li>
+            <li><span className="st-integ__dot is-warn" /><span><b>EDU order & enrollment</b><small>Order & webhook DOKU (QRIS) terpasang. Pembayaran online menunggu flag edu_payments_enabled dan uji bayar sukses.</small></span><Badge tone="warn">Menunggu aktivasi</Badge></li>
             <li><span className="st-integ__dot" /><span><b>Studio → Universe</b><small>Universe sedang disiapkan. Produk showcase tetap di antrean.</small></span><Badge tone="muted">Sedang disiapkan</Badge></li>
             <li><span className="st-integ__dot is-ok" /><span><b>Notifikasi email</b><small>Email aktivasi & undangan dikirim otomatis (antrean + retry). WhatsApp belum terhubung.</small></span><Badge tone="ok">Email aktif</Badge></li>
           </ul>

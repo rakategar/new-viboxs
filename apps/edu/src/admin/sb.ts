@@ -10,7 +10,17 @@ export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
 /** Username "admin" dipetakan ke akun email admin. */
 export const usernameToEmail = (u: string) => (u.includes('@') ? u.trim() : `${u.trim().toLowerCase()}@viboxs.com`);
 
-export interface ProgramRow { slug: string; data: Program; published: boolean; position: number; updated_at: string }
+export interface ProgramRow { id: string; slug: string; data: Program; published: boolean; position: number; updated_at: string; draft_id: string | null }
+
+/** Unggah sampul ke bucket publik edu-media/cms/ (hanya Commander/admin; gambar ≤5 MB). */
+export async function uploadCover(file: File) {
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) throw new Error('Sampul harus PNG, JPG, atau WebP.');
+  if (file.size > 5 * 1024 * 1024) throw new Error('Sampul maksimal 5 MB.');
+  const path = `cms/${Date.now()}-${file.name.toLowerCase().replace(/[^a-z0-9.]+/g, '-').slice(-60)}`;
+  const { error } = await sb.storage.from('edu-media').upload(path, file, { contentType: file.type, upsert: false });
+  if (error) throw new Error(error.message);
+  return sb.storage.from('edu-media').getPublicUrl(path).data.publicUrl;
+}
 export type SubKind = 'contact' | 'mission' | 'collab' | 'help' | 'notify' | 'register';
 export type SubStatus = 'new' | 'review' | 'accepted' | 'rejected' | 'done' | 'spam';
 export interface Submission {

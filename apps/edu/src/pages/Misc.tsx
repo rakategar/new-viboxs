@@ -160,7 +160,7 @@ export function Policy() {
 const PROCESSORS: [string, string][] = [
   ['Supabase', 'Database, akun, dan penyimpanan file privat (e-book, bukti transfer).'],
   ['Vercel', 'Hosting situs edu.viboxs.com dan studio.viboxs.com.'],
-  ['Midtrans', 'Pemrosesan pembayaran. Kami tidak menyimpan data kartu.'],
+  ['DOKU', 'Pemrosesan pembayaran QRIS. Kami tidak menyimpan data rekening atau kartu pembayar.'],
   ['DeepSeek', 'AI assist di Studio: draf soal dari materi kontributor, saran nilai esai untuk reviewer (tanpa identitas peserta), dan ringkasan kebutuhan belajar dari jawaban asesmen awal. Hasil AI selalu ditinjau manusia; server penyedia dapat berada di luar Indonesia.'],
   ['Mailspace (DomaiNesia)', 'Pengiriman email transaksi dan akses program.'],
 ];

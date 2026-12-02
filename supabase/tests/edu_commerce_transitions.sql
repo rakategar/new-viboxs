@@ -1,4 +1,5 @@
 -- Uji transisi pembayaran (dijalankan 2026-11-24 terhadap order QA sandbox nyata; hasil 16/16 lulus). ROLLBACK.
+-- 2026-12-02 (v4.1 DOKU): +2 cek (status DOKU FAILED→'failure' setelah expire = noop; label refund generik) → 12/12 + 6/6.
 -- Butuh: satu order FULFILLED (:paid) dan satu PAYMENT_PENDING (:pending) dari fixture qa-sandbox-webinar.
 begin;
 create temp table _r (t text, ok boolean, info text) on commit drop;
@@ -9,7 +10,9 @@ insert into _r select 'CHE-009 still 1 entitlement', count(*)=1, '' from edu_ent
 insert into _r select 'CHE-009 still 1 sale split', count(*)=1, '' from edu_order_splits s join edu_orders o on o.id=s.order_id where o.order_no=:'paid' and kind='sale';
 insert into _r select 'amount mismatch → not paid', (x->>'transition') = 'amount_mismatch', x::text from (select public.edu_apply_payment(:'pending','settlement','accept',1000,'t2','bank_transfer','webhook',true,'{}') x) q;
 insert into _r select 'CHE-011 expire → no entitlement', (x->>'transition') = 'expired', x::text from (select public.edu_apply_payment(:'pending','expire',null,15000,'t2','bank_transfer','webhook',true,'{}') x) q;
+insert into _r select 'DOKU FAILED(failure) → tak ada perubahan setelah expire', (x->>'transition') = 'noop', x::text from (select public.edu_apply_payment(:'pending','failure',null,15000,'t2','QRIS','webhook',true,'{}') x) q;
 insert into _r select 'CHE-015 refund revokes access', (x->>'transition') = 'refund', x::text from (select public.edu_apply_payment(:'paid','refund',null,15000,'t1','bank_transfer','webhook',true,'{"refund_amount":"15000","refund_key":"rk1"}') x) q;
+insert into _r select 'refund label generik (bukan Midtrans)', (select reason from edu_refunds r join edu_orders o on o.id = r.order_id where o.order_no = :'paid' and r.provider_ref = 'rk1') = 'Refund dari penyedia pembayaran', '';
 insert into _r select 'refund webhook idempotent', (x->>'transition') = 'noop', x::text from (select public.edu_apply_payment(:'paid','refund',null,15000,'t1','bank_transfer','webhook',true,'{"refund_amount":"15000","refund_key":"rk1"}') x) q;
 insert into _r select 'split nets to zero after refund', sum(basis)=0 and sum(contributor_share)=0, '' from edu_order_splits s join edu_orders o on o.id=s.order_id where o.order_no=:'paid';
 insert into _r select 'anon no select orders', not has_table_privilege('anon','public.edu_orders','select'), '';
