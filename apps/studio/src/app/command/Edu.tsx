@@ -2,12 +2,14 @@ import { useMemo, useState } from 'react';
 import { useAction, useLoad } from '../../lib/hooks';
 import { ASM_STATUS, ORDER_STATUS, PAID_STATES, fmtDate, rupiah, isDigital } from '../../lib/labels';
 import { aiAssist } from '../../lib/edu';
-import { sb, must, rpc, type AiEssaySuggestion, type Assessment, type Attempt, type EduOrder, type Entitlement } from '../../lib/sb';
+import { sb, must, rpc, sendOutbox, type AiEssaySuggestion, type Assessment, type Attempt, type EduOrder, type Entitlement } from '../../lib/sb';
 import { Area, Badge, Btn, Dialog, Empty, I, KV, Loaded, PageHead, Stat, StatusBadge, Tabs, Text, useToast } from '../../ui/kit';
 
 interface Prog { id: string; slug: string; published: boolean; contributor_id: string | null; data: { title: string; type: string; startsAt?: string; price?: number; free?: boolean; qa?: boolean } }
 interface Priv { program_id: string; meeting_url: string | null; ebook_path: string | null; access_note: string | null }
 interface PayEvent { id: number; source: string; transaction_status: string | null; signature_valid: boolean | null; transition: string | null; created_at: string }
+
+const MAIL_STATUS = (s: string) => s === 'sent_smtp' ? 'Terkirim' : s === 'queued' ? 'Dalam antrean' : s === 'pending' ? 'Belum (menunggu pembayaran)' : s.startsWith('retry') ? `Dicoba ulang — ${s.slice(7)}` : s.startsWith('failed') ? `Gagal — ${s.replace(/^failed:\s*/, '')}` : s;
 
 /** Order EDU (server truth), refund tercatat, kehadiran berbukti, akses privat, dan rilis bagi hasil kontributor. */
 export default function EduOrders() {
@@ -93,7 +95,11 @@ function OrderDialog({ o, onClose, onDone }: { o: EduOrder; onClose: () => void;
       <div className="st-stack">
         <KV rows={[['Program', o.product.title], ['Pembeli', `${o.buyer_name} · ${o.email}`], ['Sumber', o.order_source], ['Nominal', rupiah(o.cash_charged)], ['Direfund', rupiah(o.refunded_amount)],
           ['Status', <StatusBadge key="s" map={ORDER_STATUS} value={o.status} />], ['Metode', o.payment_type ?? '—'], ['Lingkungan', o.gateway_env ?? (o.product.free ? 'Tanpa gateway' : '—')],
-          ['Terverifikasi', o.paid_at ? fmtDate(o.paid_at) : '—'], ['Email akses', o.access_email_status]]} />
+          ['Terverifikasi', o.paid_at ? fmtDate(o.paid_at) : '—'], ['Email akses', MAIL_STATUS(o.access_email_status)]]} />
+        {['FULFILLED', 'COMPLETED'].includes(o.status) && (
+          <div className="st-form__act"><Btn size="sm" busy={busy === 'mail'} onClick={() => run('mail', async () => { await rpc('edu_resend_access_email', { p_order_no: o.order_no }); void sendOutbox(); },
+            () => onDone(`Email akses diantre ulang ke ${o.email}.`), (e) => toast(e, 'err'))}><I.inbox size={16} />Kirim ulang email akses</Btn></div>
+        )}
         <Loaded state={s}>
           {(d) => (
             <>

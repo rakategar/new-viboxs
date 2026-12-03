@@ -1,0 +1,7 @@
+confirmation: Konfirmasi email akun VIBOXS Studio
+recovery: Atur ulang password akun VIBOXS Studio
+email_change: Konfirmasi perubahan email akun VIBOXS Studio
+magic_link: Tautan masuk VIBOXS Studio
+invite: Undangan bergabung ke VIBOXS Studio
+reauthentication: Kode verifikasi VIBOXS Studio
+password_changed_notification: Password akun VIBOXS Studio telah diubah

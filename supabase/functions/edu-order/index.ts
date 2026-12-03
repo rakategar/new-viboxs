@@ -70,6 +70,9 @@ Deno.serve(async (req) => {
           p_txn_id: s.transaction.original_request_id ?? null, p_payment_type: s.channel?.id ?? 'QRIS', p_source: 'status_check', p_signature_valid: null,
           p_payload: { provider: 'doku', doku_status: s.transaction.status } });
         v = await view();
+        // Lunas lewat jalur ini → email akses sudah diantre trigger; bangunkan worker agar terkirim segera.
+        if (v?.status === 'FULFILLED') await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/st-notify`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(20000) })
+          .then((r) => r.body?.cancel()).catch((e) => console.error('st-notify', e));
       }
       // 404 dari DOKU = pembeli belum membayar di halaman checkout; status tetap menunggu.
     } catch (e) { console.error('status check', e); }

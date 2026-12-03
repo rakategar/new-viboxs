@@ -4,7 +4,7 @@ import { mailto } from '@viboxs/shared/ecosystem';
 import { useAuth } from '../lib/auth';
 import { useAction, useLoad } from '../lib/hooks';
 import { ROLE, GRANT_STATUS, ago, fmtDate } from '../lib/labels';
-import { sb, must, rpc, type Notification, type Grant } from '../lib/sb';
+import { sb, must, rpc, authOrigin, type Notification, type Grant } from '../lib/sb';
 import { Btn, Card, ComingSoon, Empty, I, Loaded, PageHead, StatusBadge, TagInput, Text, Tabs, useToast } from '../ui/kit';
 
 export function Notifications() {
@@ -121,7 +121,7 @@ function PasswordCard({ email }: { email: string }) {
     if (error) throw new Error(/weak|pwned|leaked/i.test(error.message) ? 'Password terlalu lemah atau pernah bocor. Pilih yang lain.' : error.message);
   }, () => { setCur(''); setNext(''); setAgain(''); toast('Password diperbarui.'); }, (m) => toast(m, 'err'));
   const forgot = () => run('rs', async () => {
-    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/reset` });
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: `${authOrigin()}/reset` });
     if (error) throw new Error(error.message);
   }, () => toast(`Tautan atur ulang dikirim ke ${email}.`), (m) => toast(m, 'err'));
   return (

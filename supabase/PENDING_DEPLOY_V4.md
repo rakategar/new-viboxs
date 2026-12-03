@@ -179,3 +179,8 @@ Do these checks with the demo accounts (credentials are in the internal RAHASIA 
 - Payout otomatis: flag `automatic_payouts` OFF, cron `st-payout-dispatch` dihapus; fungsi WP07 tetap ada (tes 48/48).
 - Tes: `v41_withdrawal_doku_cms.sql` 36/36, `commander_mfa` 14/14 (35 RPC ber-MFA), `edu_commerce_transitions` 12/12 + 6/6, `v4_beneficiary_payout` 48/48 (semua rollback di produksi).
 - Akun demo `@demo.viboxs.com` dihapus (cascade: 1 perusahaan demo, 1 draf demo).
+
+## v4.1 email (3 Des 2026)
+- Migrasi `20261203a_edu_access_mail_outbox` DITERAPKAN: trigger `q_edu_access_mail` (order → FULFILLED ⇒ st_outbox `edu.access`), RPC Commander `edu_resend_access_email`. Uji `tests/v41_edu_access_mail.sql` 8/8.
+- Edge: st-notify v9 (template baru + email akses EDU), doku-webhook v6, edu-checkout v13, edu-order v10 (tanpa SMTP langsung; hanya membangunkan st-notify).
+- Template Auth Supabase: `supabase/templates/auth/*.html` — dipasang manual di dashboard (TINDAKAN_ANDA §H).

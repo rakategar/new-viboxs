@@ -3,14 +3,11 @@
 //    Request-Target = path notifikasi yang terdaftar di DOKU (/functions/v1/doku-webhook). Client-Id wajib sama dengan DOKU_CLIENT_ID.
 // 2) ambil ulang status lewat Check Status API (GET /orders/v1/status/{invoice}); bila API gagal, pakai isi notifikasi yang sudah terverifikasi
 // 3) edu_apply_payment: transisi idempoten (notifikasi ganda = satu PAID, satu entitlement); nominal wajib sama dengan order
-// 4) PAID pertama kali → email akses dengan tautan bertanda tangan & berbatas waktu (bila SMTP tersedia)
+// 4) PAID pertama kali → order FULFILLED; email akses diantre trigger DB (st_outbox) lalu worker st-notify dibangunkan
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
-import nodemailer from 'npm:nodemailer@6.9.16';
 
-const hex = (b: ArrayBuffer) => Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, '0')).join('');
 const b64 = (b: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(b)));
 const enc = (t: string) => new TextEncoder().encode(t);
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 const ok = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
 const PATHS = ['/functions/v1/doku-webhook', '/doku-webhook'];
 
@@ -41,24 +38,9 @@ async function dokuStatus(invoice: string) {
 /** Status DOKU → kosakata edu_apply_payment (sama dengan versi Midtrans agar transisi DB tidak berubah). */
 const mapStatus = (s: string) => ({ SUCCESS: 'settlement', PENDING: 'pending', EXPIRED: 'expire', TIMEOUT: 'expire', FAILED: 'failure', REFUND: 'refund', REFUNDED: 'refund' } as Record<string, string>)[s.toUpperCase()] ?? s.toLowerCase();
 
-async function linkSig(orderNo: string, exp: number) {
-  const secret = Deno.env.get('EDU_LINK_SECRET') ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-  const k = await crypto.subtle.importKey('raw', enc(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  return hex(await crypto.subtle.sign('HMAC', k, enc(`${orderNo}.${exp}`))).slice(0, 40);
-}
-
-async function mailAccess(to: string, name: string, title: string, link: string): Promise<string> {
-  const host = Deno.env.get('SMTP_HOST'), user = Deno.env.get('SMTP_USER'), pass = Deno.env.get('SMTP_PASS');
-  if (!host || !user || !pass) return 'no_smtp';
-  const port = Number(Deno.env.get('SMTP_PORT') ?? 465);
-  const t = nodemailer.createTransport({ host, port, secure: port === 465, auth: { user, pass } });
-  await t.sendMail({
-    from: `VIBOXS EDU <${user}>`, to, subject: `Pembayaran terverifikasi — ${title}`,
-    text: `Halo ${name},\n\nPembayaran untuk "${title}" sudah terverifikasi.\nBuka detail akses (tautan pribadi, berlaku 30 hari):\n${link}\n\nJangan teruskan email ini.\n\nVIBOXS EDU · PT EPH`,
-    html: `<div style="font-family:sans-serif;font-size:15px;line-height:1.5;max-width:520px"><p>Halo ${esc(name)},</p><p>Pembayaran untuk “${esc(title)}” <b>sudah terverifikasi</b>.</p><p><a href="${esc(link)}" style="display:inline-block;background:#FF4A26;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none">Buka detail akses</a></p><p style="color:#666;font-size:13px">Tautan pribadi, berlaku 30 hari. Jangan diteruskan.</p><p style="color:#666;font-size:13px">VIBOXS EDU · PT EPH</p></div>`,
-  });
-  return 'sent_smtp';
-}
+/** Email akses diantre DB (trigger q_edu_access_mail → st_outbox); di sini hanya membangunkan worker st-notify agar terkirim segera. */
+const kickMail = () => fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/st-notify`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(20000) })
+  .then((r) => r.body?.cancel()).catch((e) => console.error('st-notify', e));
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return ok({ error: 'method' }, 405);
@@ -103,15 +85,6 @@ Deno.serve(async (req) => {
   });
   if (error) { console.error('apply', error); return ok({ error: 'apply failed' }, 500); }
 
-  if (data?.transition === 'paid') {
-    const { data: o } = await sb.from('edu_orders').select('order_no, email, buyer_name, order_source, return_to, product').eq('order_no', invoice).single();
-    if (o) {
-      const exp = Math.floor(Date.now() / 1000) + 30 * 86400;
-      const link = o.order_source === 'STUDIO_MEMBER' ? `${o.return_to ?? 'https://studio.viboxs.com'}/learn/orders/${o.order_no}`
-        : `${o.return_to ?? 'https://edu.viboxs.com'}/order/${o.order_no}#s=${exp}.${await linkSig(o.order_no, exp)}`;
-      const st = await mailAccess(o.email, o.buyer_name, String(o.product?.title ?? 'Program EDU'), link).catch((e) => `failed: ${String(e).slice(0, 120)}`);
-      await sb.from('edu_orders').update({ access_email_status: st }).eq('order_no', o.order_no);
-    }
-  }
+  if (data?.transition === 'paid') await kickMail();
   return ok({ ok: true, transition: data?.transition });
 });

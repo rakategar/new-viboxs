@@ -3,6 +3,7 @@
 // Aman dipanggil siapa pun: hanya memproses baris yang sudah diantre server; retry/backoff diatur st_outbox_done.
 // Token undangan hanya ada di memori fungsi ini; tidak pernah ditulis ke log atau dikembalikan di respons.
 // Link selalu dibangun dari STUDIO_ORIGIN konstan, bukan dari header request (anti host-header, V4-AT-009).
+// v4.1: juga email akses EDU (topic edu.access, diantre trigger q_edu_access_mail); tautan bertanda tangan dibuat saat kirim.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 import nodemailer from 'npm:nodemailer@6.9.16';
 
@@ -18,17 +19,32 @@ const cors = (o: string | null) => ({
 const json = (b: unknown, s: number, o: string | null) => new Response(JSON.stringify(b), { status: s, headers: { ...cors(o), 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
-type Row = { id: string; topic: string; template: string; recipient: string; payload: Record<string, unknown>; secret: string | null };
-type Mail = { subject: string; paras: string[]; cta?: { label: string; url: string }; foot?: string[] };
+type Row = { id: string; topic: string; aggregate_id: string; attempts: number; template: string; recipient: string; payload: Record<string, unknown>; secret: string | null };
+type Mail = { subject: string; paras: string[]; cta?: { label: string; url: string }; note?: string; brand?: 'Studio' | 'EDU' };
 
 const ROLE_LABEL: Record<string, string> = {
   trainer: 'EDU Contributor', ranger: 'Ranger', opc_founder: 'OPC Founder', business_partner: 'Business Partner',
   collaborator: 'Collaborator', operator: 'Operator', company_partner: 'Company Partner',
 };
+const EDU_ORIGIN = 'https://edu.viboxs.com';
+const hex = (b: ArrayBuffer) => Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, '0')).join('');
+/** Sama persis dengan linkSig di edu-order (verifikasi) — tautan akses guest berlaku 30 hari sejak email dikirim. */
+async function linkSig(orderNo: string, exp: number) {
+  const secret = Deno.env.get('EDU_LINK_SECRET') ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return hex(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(`${orderNo}.${exp}`))).slice(0, 40);
+}
+async function accessLink(p: Record<string, unknown>) {
+  const no = String(p.order_no ?? '');
+  const back = typeof p.return_to === 'string' ? p.return_to.replace(/\/$/, '') : '';
+  if (p.source === 'STUDIO_MEMBER') return `${back === STUDIO_ORIGIN || LOCAL.test(back) ? back : STUDIO_ORIGIN}/learn/orders/${no}`;
+  const exp = Math.floor(Date.now() / 1000) + 30 * 86400;
+  return `${back === EDU_ORIGIN || LOCAL.test(back) ? back : EDU_ORIGIN}/order/${no}#s=${exp}.${await linkSig(no, exp)}`;
+}
 const wib = (iso: unknown) => new Date(String(iso)).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'long', timeStyle: 'short' }) + ' WIB';
 
 /** Copy mengikuti PRD v4 §15. Tidak ada password/OTP di email mana pun. */
-function render(r: Row): Mail | null {
+async function render(r: Row): Promise<Mail | null> {
   const p = r.payload ?? {};
   const name = typeof p.name === 'string' && p.name ? p.name : '';
   const hello = name ? `Halo ${esc(name)},` : 'Halo,';
@@ -121,18 +137,45 @@ function render(r: Row): Mail | null {
       cta: { label: 'Periksa rekening payout', url: `${STUDIO_ORIGIN}/settings/payout` },
     };
   }
+  // Email akses EDU setelah order FULFILLED (berbayar: hanya setelah pembayaran diverifikasi server ke DOKU).
+  if (r.topic === 'edu.access') {
+    if (!/^EDU\d{6}-[A-F0-9]{8}$/.test(String(p.order_no ?? ''))) return null;
+    const paid = r.template === 'edu_access_paid';
+    const title = esc(String(p.title ?? 'Program VIBOXS EDU'));
+    const amt = Number(p.amount ?? 0);
+    return {
+      brand: 'EDU',
+      subject: paid ? `Pembayaran terverifikasi — ${String(p.title ?? 'Program VIBOXS EDU')}` : `Pendaftaran berhasil — ${String(p.title ?? 'Program VIBOXS EDU')}`,
+      paras: [hello, paid ? `Pembayaran untuk <b>${title}</b> sudah kami terima dan terverifikasi. Akses Anda sudah aktif.` : `Pendaftaran Anda untuk <b>${title}</b> berhasil. Akses Anda sudah aktif.`,
+        `Nomor order: <b>${esc(String(p.order_no))}</b>${paid && amt > 0 ? ` · Total dibayar: <b>Rp${esc(amt.toLocaleString('id-ID'))}</b>` : ''}`,
+        p.type === 'ebook' || p.type === 'kit' ? 'Buka halaman akses untuk mengunduh materi Anda.' : 'Detail akses (tautan sesi, jadwal, dan materi) tersedia di halaman akses dan akan diperbarui bila ada perubahan.'],
+      cta: { label: 'Buka Halaman Akses', url: await accessLink(p) },
+      note: p.source === 'STUDIO_MEMBER' ? 'Masuk dengan akun VIBOXS Studio Anda untuk membuka halaman ini.' : 'Tautan ini bersifat pribadi dan berlaku 30 hari. Jangan teruskan email ini kepada orang lain.',
+    };
+  }
   return null;
 }
 
 function html(m: Mail) {
-  const p = m.paras.map((x) => `<p style="margin:0 0 14px;line-height:1.6">${x}</p>`).join('');
-  const b = m.cta ? `<p style="margin:22px 0"><a href="${esc(m.cta.url)}" style="background:#FF4A26;color:#111;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:600;display:inline-block">${esc(m.cta.label)}</a></p>
-<p style="margin:0 0 14px;font-size:12px;color:#666">Jika tombol tidak berfungsi, salin tautan ini ke browser: <br><span style="word-break:break-all">${esc(m.cta.url)}</span></p>` : '';
-  return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#111;max-width:560px;margin:0 auto;padding:24px">
-<p style="font-weight:700;letter-spacing:.08em;margin:0 0 20px">VIBOXS</p>${p}${b}
-<p style="margin:24px 0 0;font-size:12px;color:#666">Email ini dikirim otomatis oleh VIBOXS Studio. VIBOXS tidak pernah meminta password Anda melalui email atau WhatsApp.<br>PT Ekosistem Pelosok Hub · admin@viboxs.com</p></div>`;
+  const brand = m.brand === 'EDU' ? 'VIBOXS EDU' : 'VIBOXS Studio';
+  const pre = esc(m.paras.slice(1).join(' ').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').slice(0, 140));
+  const p = m.paras.map((x) => `<p style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#1F2330">${x}</p>`).join('');
+  const b = m.cta ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 24px"><tr><td style="border-radius:10px;background:#FF4A26"><a href="${esc(m.cta.url)}" style="display:inline-block;padding:13px 24px;font-size:15px;font-weight:700;color:#FFFFFF;text-decoration:none;border-radius:10px">${esc(m.cta.label)}</a></td></tr></table>
+<p style="margin:0 0 16px;font-size:12px;line-height:1.6;color:#6B7080">Jika tombol tidak berfungsi, salin tautan berikut ke browser:<br><a href="${esc(m.cta.url)}" style="color:#6B7080;word-break:break-all">${esc(m.cta.url)}</a></p>` : '';
+  const n = m.note ? `<p style="margin:0;padding:12px 14px;background:#F6F7F9;border-radius:8px;font-size:13px;line-height:1.6;color:#4A4F5C">${esc(m.note)}</p>` : '';
+  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(m.subject)}</title></head>
+<body style="margin:0;padding:0;background:#F1F2F5;font-family:Arial,Helvetica,sans-serif">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0">${pre}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F1F2F5"><tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
+<tr><td style="background:#090B14;border-radius:14px 14px 0 0;padding:20px 28px"><span style="font-size:18px;font-weight:800;letter-spacing:.14em;color:#FFFFFF">VIBOXS</span><span style="font-size:13px;color:#FF4A26;font-weight:700;letter-spacing:.06em;margin-left:8px">${m.brand === 'EDU' ? 'EDU' : 'STUDIO'}</span></td></tr>
+<tr><td style="background:#FFFFFF;padding:32px 28px 28px;border-radius:0 0 14px 14px">${p}${b}${n}</td></tr>
+<tr><td style="padding:20px 8px 0;font-size:12px;line-height:1.6;color:#8A8F9C;text-align:center">Email ini dikirim otomatis oleh ${brand}. VIBOXS tidak pernah meminta password atau kode OTP melalui email, telepon, maupun WhatsApp.<br>Butuh bantuan? Balas email ini atau hubungi <a href="mailto:admin@viboxs.com" style="color:#8A8F9C">admin@viboxs.com</a>.<br>PT Ekosistem Pelosok Hub</td></tr>
+</table></td></tr></table></body></html>`;
 }
-const text = (m: Mail) => [...m.paras.map((x) => x.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&')), m.cta ? `${m.cta.label}: ${m.cta.url}` : ''].filter(Boolean).join('\n\n');
+const plain = (x: string) => x.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+const text = (m: Mail) => [...m.paras.map(plain), m.cta ? `${m.cta.label}: ${m.cta.url}` : '', m.note ?? '',
+  `—\n${m.brand === 'EDU' ? 'VIBOXS EDU' : 'VIBOXS Studio'} · PT Ekosistem Pelosok Hub · admin@viboxs.com\nVIBOXS tidak pernah meminta password atau kode OTP.`].filter(Boolean).join('\n\n');
 
 Deno.serve(async (req) => {
   const origin = req.headers.get('origin');
@@ -153,11 +196,12 @@ Deno.serve(async (req) => {
   for (const r of rows) {
     let ok = false, err = '';
     try {
-      const m = render(r);
+      const m = await render(r);
       if (!m) err = r.topic === 'invite.activation' ? 'TOKEN_EXPIRED: undangan kedaluwarsa atau sudah diganti — kirim ulang dari Commander' : `template tidak dikenal: ${r.template}`;
-      else { await t.sendMail({ from: `VIBOXS <${user}>`, to: r.recipient, replyTo: 'admin@viboxs.com', subject: m.subject, text: text(m), html: html(m) }); ok = true; }
+      else { await t.sendMail({ from: `${m.brand === 'EDU' ? 'VIBOXS EDU' : 'VIBOXS'} <${user}>`, to: r.recipient, replyTo: 'admin@viboxs.com', subject: m.subject, text: text(m), html: html(m) }); ok = true; }
     } catch (e) { err = String((e as Error)?.message ?? e).slice(0, 200); }
     await sb.rpc('st_outbox_done', { p_id: r.id, p_ok: ok, p_error: ok ? null : err });
+    if (r.topic === 'edu.access') await sb.from('edu_orders').update({ access_email_status: ok ? 'sent_smtp' : `${r.attempts >= 5 || err.startsWith('template') ? 'failed' : 'retry'}: ${err.slice(0, 120)}` }).eq('id', r.aggregate_id);
     if (ok) sent++; else { failed++; console.error('outbox', r.id, r.template, err.startsWith('TOKEN_EXPIRED') ? 'TOKEN_EXPIRED' : err); }
   }
   return json({ processed: rows.length, sent, failed }, 200, origin);

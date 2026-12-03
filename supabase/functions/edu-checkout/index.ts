@@ -2,9 +2,8 @@
 // POST /functions/v1/edu-checkout  { slug, name, email, phone?, idempotency_key, member?: boolean, qa?: boolean, _hp? }
 // Harga & status program dibaca dari DB lewat edu_create_order (bukan dari klien). Program berbayar → DOKU Checkout (hosted), kanal QRIS saja.
 // Status bayar TIDAK pernah ditentukan di sini: hanya doku-webhook / edu-order (Check Status API server-ke-server).
-// Secret: DOKU_CLIENT_ID, DOKU_SECRET_KEY, DOKU_IS_PRODUCTION ("true"/"false"); opsional SMTP_* & EDU_LINK_SECRET untuk email akses.
+// Secret: DOKU_CLIENT_ID, DOKU_SECRET_KEY, DOKU_IS_PRODUCTION ("true"/"false"). Email akses dikirim st-notify dari st_outbox (lihat 20261203a).
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
-import nodemailer from 'npm:nodemailer@6.9.16';
 
 const EDU = 'https://edu.viboxs.com', STUDIO = 'https://studio.viboxs.com';
 const ORIGINS = [EDU, STUDIO];
@@ -41,7 +40,6 @@ async function dokuFetch(method: 'GET' | 'POST', target: string, body?: string) 
 const dokuText = (v: string, max: number) => v.replace(/[^a-zA-Z0-9 .\-/+,=_:'@%()]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max) || 'VIBOXS EDU';
 /** 08xx / +62xx → 62xx (format DOKU {calling_code}{number}); selain itu dihilangkan. */
 const phone62 = (v: string) => { const d = v.replace(/\D/g, '').replace(/^0/, '62'); return /^62\d{8,13}$/.test(d) ? d : undefined; };
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 
 /** Pesan aman untuk pengguna dari kode error RPC. */
 const ERR: Record<string, [number, string]> = {
@@ -57,25 +55,9 @@ const ERR: Record<string, [number, string]> = {
   IDEMPOTENCY_REQUIRED: [422, 'Permintaan tidak lengkap. Muat ulang halaman.'],
 };
 
-export async function linkSig(orderNo: string, exp: number) {
-  const secret = Deno.env.get('EDU_LINK_SECRET') ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  return hex(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(`${orderNo}.${exp}`))).slice(0, 40);
-}
-
-async function mailAccess(to: string, name: string, title: string, link: string, paid: boolean): Promise<string> {
-  const host = Deno.env.get('SMTP_HOST'), user = Deno.env.get('SMTP_USER'), pass = Deno.env.get('SMTP_PASS');
-  if (!host || !user || !pass) return 'no_smtp';
-  const port = Number(Deno.env.get('SMTP_PORT') ?? 465);
-  const t = nodemailer.createTransport({ host, port, secure: port === 465, auth: { user, pass } });
-  const head = paid ? 'Pembayaran terverifikasi' : 'Pendaftaran tercatat';
-  const text = `Halo ${name},\n\n${head} untuk "${title}".\nBuka detail akses (tautan pribadi, berlaku 30 hari):\n${link}\n\nJangan teruskan email ini — tautan sesi hanya untuk kamu.\n\nVIBOXS EDU · PT EPH`;
-  await t.sendMail({
-    from: `VIBOXS EDU <${user}>`, to, subject: `${head} — ${title}`, text,
-    html: `<div style="font-family:sans-serif;font-size:15px;line-height:1.5;max-width:520px"><p>Halo ${esc(name)},</p><p><b>${head}</b> untuk “${esc(title)}”.</p><p><a href="${esc(link)}" style="display:inline-block;background:#FF4A26;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none">Buka detail akses</a></p><p style="color:#666;font-size:13px">Tautan pribadi, berlaku 30 hari. Jangan diteruskan — tautan sesi hanya untuk kamu.</p><p style="color:#666;font-size:13px">VIBOXS EDU · PT EPH</p></div>`,
-  });
-  return 'sent_smtp';
-}
+/** Email akses diantre DB (trigger q_edu_access_mail → st_outbox); di sini hanya membangunkan worker st-notify agar terkirim segera. */
+const kickMail = () => fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/st-notify`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(20000) })
+  .then((r) => r.body?.cancel()).catch((e) => console.error('st-notify', e));
 
 Deno.serve(async (req) => {
   const origin = req.headers.get('origin');
@@ -161,11 +143,8 @@ Deno.serve(async (req) => {
     }
   }
 
-  // Gratis: langsung FULFILLED di server. Email akses bila SMTP tersedia.
-  const exp = Math.floor(Date.now() / 1000) + 30 * 86400;
-  const link = member ? orderPage : `${orderPage}#s=${exp}.${await linkSig(o.order_no, exp)}`;
-  const task = mailAccess(email, str(p.name, 120), String(o.item), link, false).catch((e) => `failed: ${String(e).slice(0, 120)}`)
-    .then((s) => sb.from('edu_orders').update({ access_email_status: s }).eq('order_no', o.order_no));
+  // Gratis: langsung FULFILLED di server; email akses sudah diantre trigger.
+  const task = kickMail();
   // @ts-ignore EdgeRuntime tersedia di Supabase
   if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(task); else await task;
   return json({ order_no: o.order_no, status: o.status, access_token: o.access_token }, 200, origin);

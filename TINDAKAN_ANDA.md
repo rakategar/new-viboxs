@@ -1,6 +1,6 @@
 # Tindakan yang harus Anda lakukan sendiri
 
-Diperbarui: 2 Des 2026 (v4.1: DOKU QRIS, pencairan manual, akun demo dihapus). Semua item di sini **tidak bisa** saya kerjakan karena:
+Diperbarui: 3 Des 2026 (v4.1: DOKU QRIS, pencairan manual, akun demo dihapus; email Auth lewat SMTP sendiri — bagian H). Semua item di sini **tidak bisa** saya kerjakan karena:
 - butuh login ke dashboard pihak ketiga, kontrak, atau dokumen legal; atau
 - melibatkan kata sandi / API key yang tidak boleh lewat chat; atau
 - merupakan keputusan bisnis/hukum.
@@ -71,7 +71,7 @@ Payout otomatis (Iris) **dimatikan** dan cron dispatcher dihapus. Alurnya sekara
 
 - (Selesai 3 Des) Uji bayar **DOKU QRIS production Rp1.000** lulus: invoice EDU261203-BDF12DC6 → webhook bertanda tangan valid → FULFILLED + 1 akses. Jendela uji `edu_qa_live_test` sudah dimatikan. Uji sandbox belum (butuh kunci sandbox DOKU).
 - (Selesai 3 Des) `edu_payments_enabled` **ON** atas perintah Anda — program publik berbayar kini bisa dibayar dengan QRIS. Saat ini belum ada program yang tayang.
-- **SMTP gagal login (535 Incorrect authentication data)** saat mengirim email akses order uji. Perbarui secret `SMTP_PASS` di Supabase dengan password Mailspace yang berlaku sekarang. Sampai itu, email akses, undangan & notifikasi tidak terkirim.
+- (Selesai 3 Des) `SMTP_PASS` sudah Anda perbarui; email akses order uji EDU261203-BDF12DC6 terkirim ulang lewat SMTP (status `sent_smtp`). Email akses EDU kini lewat antrean `st_outbox` (retry otomatis) + tombol Commander **Kirim ulang email akses** di detail order.
 
 ## F. Menutup QA v4 (WP12)
 
@@ -91,3 +91,24 @@ Payout otomatis (Iris) **dimatikan** dan cron dispatcher dihapus. Alurnya sekara
 | G3 | Akun demo `demo.*@demo.viboxs.com` (4 akun + 1 perusahaan demo + 1 draf demo) sudah dihapus permanen. File `AKUN_DEMO_STUDIO_RAHASIA.md` (bila masih ada di komputer Anda) boleh dihapus. | — |
 | G4 | Manajemen user: Studio → **Orang & undangan** → Kelola. Commander bisa memberi/menangguhkan/mencabut peran, mengirim tautan atur ulang password, dan memblokir/membuka blokir login (wajib alasan, tercatat di audit). | Akun Commander tidak bisa diblokir dari sana. |
 | G5 | CMS EDU (`edu.viboxs.com/admin`) kini bisa dimasuki **semua Commander aktif** dengan email + password Studio. Sampul program bisa diunggah langsung. | — |
+
+## H. Email Auth Supabase (reset password, verifikasi daftar) — 3 Des 2026
+
+**Kenapa email reset datang dari `noreply@mail.app.supabase.io`?** Secret `SMTP_PASS` di Edge Functions hanya dipakai email buatan kita (undangan, email akses EDU, notifikasi, form). Email **Auth** (verifikasi daftar, reset password, ganti email) dikirim oleh layanan Auth Supabase dengan SMTP bawaannya. SMTP bawaan itu juga dibatasi sangat ketat (beberapa email per jam) dan hanya untuk uji — pendaftar sungguhan bisa tidak menerima email verifikasi. Pengaturannya terpisah dan hanya bisa diubah di dashboard (butuh password SMTP, jadi tidak saya isi).
+
+| # | Tindakan | Di mana |
+| --- | --- | --- |
+| H1 | **Aktifkan Custom SMTP**: Enable Custom SMTP = ON. Sender email = alamat yang sama dengan secret `SMTP_USER` (mis. `admin@viboxs.com` / `noreply@viboxs.com` — harus mailbox Mailspace yang boleh mengirim). Sender name = `VIBOXS`. Host, Port, Username = sama dengan secret `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER`; Password = password Mailspace yang baru (ketik langsung, jangan lewat chat). | Supabase → Authentication → **Emails → SMTP Settings** |
+| H2 | Naikkan batas kirim: **Rate limit for sending emails** ≥ 30/jam (default setelah custom SMTP). | Authentication → Rate Limits |
+| H3 | **Ganti template** (subjek + isi). Salin isi file berikut ke tab yang sesuai, ganti subjek sesuai daftar: | Authentication → **Emails → Templates** |
+|  | • Confirm signup → `supabase/templates/auth/confirmation.html` — *Konfirmasi email akun VIBOXS Studio* | |
+|  | • Reset password → `recovery.html` — *Atur ulang password akun VIBOXS Studio* | |
+|  | • Change email address → `email_change.html` — *Konfirmasi perubahan email akun VIBOXS Studio* | |
+|  | • Magic link → `magic_link.html` — *Tautan masuk VIBOXS Studio* | |
+|  | • Invite user → `invite.html` — *Undangan bergabung ke VIBOXS Studio* | |
+|  | • Reauthentication → `reauthentication.html` — *Kode verifikasi VIBOXS Studio* | |
+|  | • (Security notifications, bila tersedia) Password changed → `password_changed_notification.html` — *Password akun VIBOXS Studio telah diubah*, lalu aktifkan | |
+| H4 | Pastikan **Email OTP expiration = 3600 detik** (template menyebut "berlaku 1 jam") dan **Site URL** = `https://studio.viboxs.com`, Redirect URLs berisi `https://studio.viboxs.com/**`. | Authentication → Sign In / Providers → Email; URL Configuration |
+| H5 | Uji: Studio → login → **Lupa password** ke email Anda. Pengirim harus `VIBOXS <alamat Anda>`, bukan Supabase. Cek juga folder Spam; bila masuk spam, minta Mailspace/DNS: SPF, DKIM, DMARC untuk `viboxs.com` (perubahan DNS = keputusan Anda). | — |
+
+Daftar subjek juga ada di `supabase/templates/auth/SUBJECTS.txt`.
