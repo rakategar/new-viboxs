@@ -70,6 +70,7 @@ Payout otomatis (Iris) **dimatikan** dan cron dispatcher dihapus. Alurnya sekara
 - (Selesai 1 Des) WP12 QA v4: 302 ID diisi (231 PASS · 39 HOLD · 28 BLOCKED · 4 NOT_RUN · 0 FAIL), regresi 18 tes SQL 513/513. Hasil & tracker ada di folder dokumen v2 (`…_QA_ACCEPTANCE_HASIL_v4_2026-12-01.csv` / `.xlsx`); laporan PDF `~/Documents/Laporan-Progres-VIBOXS-Web-01Des2026.pdf`.
 
 - (Selesai 3 Des) Uji bayar **DOKU QRIS production Rp1.000** lulus: invoice EDU261203-BDF12DC6 → webhook bertanda tangan valid → FULFILLED + 1 akses. Jendela uji `edu_qa_live_test` sudah dimatikan. Uji sandbox belum (butuh kunci sandbox DOKU).
+- (Selesai 3 Des) `edu_payments_enabled` **ON** atas perintah Anda — program publik berbayar kini bisa dibayar dengan QRIS. Saat ini belum ada program yang tayang.
 - **SMTP gagal login (535 Incorrect authentication data)** saat mengirim email akses order uji. Perbarui secret `SMTP_PASS` di Supabase dengan password Mailspace yang berlaku sekarang. Sampai itu, email akses, undangan & notifikasi tidak terkirim.
 
 ## F. Menutup QA v4 (WP12)
