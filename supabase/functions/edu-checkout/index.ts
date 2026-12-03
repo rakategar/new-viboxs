@@ -37,6 +37,8 @@ async function dokuFetch(method: 'GET' | 'POST', target: string, body?: string) 
     headers: { 'Client-Id': id, 'Request-Id': rid, 'Request-Timestamp': ts, Signature: sig, ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
   });
 }
+/** DOKU hanya menerima a-z A-Z 0-9 spasi . - / + , = _ : ' @ % ( ) pada teks bebas (nama item/pelanggan). */
+const dokuText = (v: string, max: number) => v.replace(/[^a-zA-Z0-9 .\-/+,=_:'@%()]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max) || 'VIBOXS EDU';
 /** 08xx / +62xx → 62xx (format DOKU {calling_code}{number}); selain itu dihilangkan. */
 const phone62 = (v: string) => { const d = v.replace(/\D/g, '').replace(/^0/, '62'); return /^62\d{8,13}$/.test(d) ? d : undefined; };
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
@@ -139,10 +141,10 @@ Deno.serve(async (req) => {
       const body = JSON.stringify({
         order: {
           amount, invoice_number: o.order_no, currency: 'IDR', language: 'ID', auto_redirect: true, callback_url: orderPage, callback_url_result: orderPage,
-          line_items: [{ id: slug.slice(0, 64), name: String(o.item).slice(0, 255), price: amount, quantity: 1 }],
+          line_items: [{ id: slug.slice(0, 64), name: dokuText(String(o.item), 255), price: amount, quantity: 1 }],
         },
         payment: { payment_due_date: 60, payment_method_types: ['QRIS'] },
-        customer: { id: (buyer ?? email).slice(0, 50), name: str(p.name, 255), email, phone: phone62(str(p.phone, 30)) },
+        customer: { id: (buyer ?? email).slice(0, 50), name: dokuText(str(p.name, 255), 255), email, phone: phone62(str(p.phone, 30)) },
         additional_info: { override_notification_url: `${SB_URL}/functions/v1/doku-webhook` },
       });
       const r = await dokuFetch('POST', '/checkout/v1/payment', body);
