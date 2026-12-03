@@ -104,9 +104,13 @@ Deno.serve(async (req) => {
   if ((count ?? 0) >= 15) return json({ error: ERR.RATE_LIMITED[1] }, 429, origin);
 
   const { data: flag } = await sb.from('st_flags').select('enabled').eq('key', 'edu_payments_enabled').maybeSingle();
+  // Uji bayar nyata di production hanya untuk fixture QA (tidak terbit) dan hanya selama jendela edu_qa_live_test
+  // (dinyalakan Commander/SQL dengan config.until, maks. beberapa jam). Tidak pernah membuka program publik.
+  const { data: live } = await sb.from('st_flags').select('enabled, config').eq('key', 'edu_qa_live_test').maybeSingle();
+  const liveQa = live?.enabled === true && Date.parse(String(live.config?.until ?? '')) > Date.now();
   // Header Origin bisa dipalsukan → "lokal" tidak pernah membuka pembayaran. Mode sandbox hanya untuk fixture QA
   // (data.qa = true, tidak terbit); program publik berbayar hanya bila flag ON *dan* DOKU mode production.
-  const qa = p.qa === true && !production;
+  const qa = p.qa === true && (!production || liveQa);
   const allowPaid = configured && (qa || (production && flag?.enabled === true));
   const base = member ? (local ? origin! : STUDIO) : (origin && (origin === EDU || local) ? origin : EDU);
   const slug = str(p.slug, 120);
@@ -144,7 +148,7 @@ Deno.serve(async (req) => {
       const r = await dokuFetch('POST', '/checkout/v1/payment', body);
       const j = await r.json().catch(() => ({}));
       const url = j?.response?.payment?.url;
-      if (!r.ok || !url) throw new Error(`doku ${r.status}: ${JSON.stringify(j?.message ?? j?.error ?? j).slice(0, 200)}`);
+      if (!r.ok || !url) throw new Error(`doku ${production ? 'production' : 'sandbox'} ${r.status}: ${JSON.stringify(j?.message ?? j?.error ?? j).slice(0, 200)}`);
       await sb.rpc('edu_set_gateway', { p_order_no: o.order_no, p_env: production ? 'production' : 'sandbox', p_redirect: url, p_error: null });
       await sb.from('edu_payment_events').insert({ order_no: o.order_no, order_id: o.order_id, source: 'checkout', verified: false, transition: 'checkout_created', payload: { env: production ? 'production' : 'sandbox', channel: 'QRIS' } });
       return json({ order_no: o.order_no, status: o.status, access_token: o.access_token, redirect_url: url }, 200, origin);

@@ -338,3 +338,10 @@ revoke all on function public.st_admin_accounts() from public, anon;
 grant execute on function public.st_admin_accounts() to authenticated;
 -- Kebijakan "public read published programs" (anon) memanggil is_admin(); anon wajib tetap bisa mengeksekusinya (hasilnya false).
 grant execute on function public.is_admin() to anon;
+
+-- (20261203) Jendela uji bayar nyata (production) khusus fixture QA tak terbit. OFF; nyalakan dengan config.until (ISO) sebentar saja.
+insert into public.st_flags (key, label, description, enabled, locked, config) values
+  ('edu_qa_live_test', 'Uji bayar QA di production (sementara)',
+   'Mengizinkan checkout fixture QA (data.qa, tidak terbit) memakai DOKU production sampai config.until. Program publik tidak terpengaruh. Matikan setelah uji.',
+   false, false, '{"until": null}'::jsonb)
+on conflict (key) do nothing;
