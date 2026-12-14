@@ -360,7 +360,7 @@ button.st-tr:hover { background: var(--v-surface-2); }
 .st-form:disabled { opacity: .75; }
 @media (max-width: 640px) { .st-form { grid-template-columns: 1fr; } }
 .st-field { display: grid; gap: 6px; min-width: 0; align-content: start; border: 0; padding: 0; margin: 0; }
-.st-field--wide, .st-form > .st-toggle, .st-form > .st-alert, .st-form > .st-hint, .st-form > .st-chips { grid-column: 1 / -1; }
+.st-field--wide, .st-form > .st-toggle, .st-form > .st-alert, .st-form > .st-hint, .st-form > .st-chips, .st-form > .st-details, .st-form > p { grid-column: 1 / -1; }
 .st-field > label, .st-field > legend { font-size: 13px; font-weight: 500; padding: 0; }
 .st-field input, .st-field select, .st-field textarea, .st-pass input, .st-thread__form textarea {
   width: 100%; min-height: 44px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--v-line-strong); background: var(--v-surface); color: var(--v-text); font: inherit; font-size: 14px;
