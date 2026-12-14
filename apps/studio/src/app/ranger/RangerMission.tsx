@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../../lib/auth';
 import { useAction, useLoad } from '../../lib/hooks';
-import { BID_KIND, CATEGORY, DELIV_STATUS, FEE_TYPE, MISSION_STATUS, SCHEDULE, ago, fmtDate, rupiah } from '../../lib/labels';
+import { BID_KIND, CATEGORY, DELIV_STATUS, FEE_TYPE, MISSION_STATUS, SCHEDULE, ago, fmtDate, missionTerms, rupiah } from '../../lib/labels';
 import { sb, must, rpc, type Assignment, type Bid, type Deliverable, type Mission } from '../../lib/sb';
 import { Area, Badge, Btn, Card, Check, Empty, ErrorBox, I, KV, Loaded, MissionRail, PageHead, StatusBadge, Text, useToast } from '../../ui/kit';
 import Thread from '../Thread';
@@ -42,7 +42,7 @@ export default function RangerMission() {
                 <div className="st-stack">
                   <Card title="Brief" desc="Versi tersanitasi. Kontak dan harga klien sengaja tidak ditampilkan.">
                     <div className="st-prose"><p>{d.m.brief || '—'}</p></div>
-                    <KV rows={[['Deliverables', d.m.deliverables], ['Kriteria penerimaan', d.m.acceptance], ['Revisi termasuk', d.m.revisions_included ?? '—'], ['Tenggat', fmtDate(d.m.due_at)], ['Tipe fee', FEE_TYPE[d.m.fee_type]]]} />
+                    <KV rows={[['Deliverables', d.m.deliverables], ['Kriteria penerimaan', d.m.acceptance], ['Revisi termasuk', d.m.revisions_included ?? '—'], ['Tenggat', fmtDate(d.m.due_at)], ['Tipe fee', FEE_TYPE[d.m.fee_type]], ...(d.m.offer_fee != null && !d.asg ? [['Fee ditawarkan', rupiah(d.m.offer_fee)] as [string, string]] : [])]} />
                     {d.m.skill_tags.length > 0 && <div className="st-row">{d.m.skill_tags.map((t) => <span key={t} className="st-tag">{t}</span>)}</div>}
                   </Card>
                   {d.asg?.agreement_state === 'executed' && <Deliver m={d.m} del={d.del} onDone={s.reload} />}
@@ -65,40 +65,60 @@ function BidBox({ m, bids, onDone }: { m: Mission; bids: Bid[]; onDone: () => vo
   const [amount, setAmount] = useState('');
   const [days, setDays] = useState('');
   const [note, setNote] = useState('');
+  const [agree, setAgree] = useState(false);
   const { busy, run } = useAction();
   const open = ['offered', 'bidding', 'negotiation'].includes(m.status) && (!m.offer_close_at || new Date(m.offer_close_at) > new Date());
   const last = bids[bids.length - 1];
-  const counter = last?.kind === 'counter' ? last : null;
-  const done = last && (last.kind === 'withdraw' || last.kind === 'decline');
-  const send = (kind: 'bid' | 'accept_counter' | 'withdraw') => run(kind, async () => {
+  const declined = last?.kind === 'decline';
+  const counter = [...bids].reverse().find((b) => b.kind === 'counter') ?? null;
+  // Harga Commander yang berlaku: counteroffer terakhir untuk Anda, selain itu fee penawaran awal.
+  const price = counter?.amount ?? m.offer_fee;
+  const canBid = m.negotiation_allowed || price == null;
+  const send = (kind: 'bid' | 'withdraw') => run(kind, async () => {
     if (kind === 'bid' && !(Number(amount) > 0)) throw new Error('Isi fee yang Anda ajukan.');
+    if (kind === 'bid' && price != null && Number(amount) <= price) throw new Error(`Fee yang diajukan harus lebih tinggi dari ${rupiah(price)}. Bila setuju dengan ${rupiah(price)}, pilih Deal.`);
     await must(sb.from('st_bids').insert({
       mission_id: m.id, ranger_id: (await sb.auth.getUser()).data.user!.id, kind,
-      amount: kind === 'bid' ? Number(amount) : kind === 'accept_counter' ? counter?.amount : null,
+      amount: kind === 'bid' ? Number(amount) : null,
       duration_days: kind === 'bid' && days ? Number(days) : null, note: note || null,
     }));
-  }, () => { toast(kind === 'bid' ? 'Tawaran terkirim ke Commander.' : kind === 'accept_counter' ? 'Anda menerima counteroffer. Menunggu penunjukan.' : 'Tawaran ditarik.'); setAmount(''); setDays(''); setNote(''); onDone(); }, (e) => toast(e, 'err'));
+  }, () => { toast(kind === 'bid' ? 'Tawaran terkirim ke Commander.' : 'Tawaran ditarik.'); setAmount(''); setDays(''); setNote(''); onDone(); }, (e) => toast(e, 'err'));
+  const deal = () => run('deal', () => rpc('st_ranger_deal', { p_mission: m.id, p_fee: price, p_accept_terms: agree }),
+    () => { toast(`Deal di ${rupiah(price)}. Perjanjian tercatat, misi dimulai.`); onDone(); }, (e) => toast(e, 'err'));
   return (
-    <Card title="Tawaran Anda" desc="Tawaran ≠ fee. Fee final hanya yang disepakati saat penunjukan.">
+    <Card title="Penawaran & tawaran" desc="Fee final hanya yang disepakati: lewat deal di harga Commander atau penunjukan oleh Commander." className={price != null && open && !declined ? 'st-card--attn' : ''}>
       {bids.length > 0 && (
         <ol className="st-timeline">{bids.map((b, i) => (
           <li key={b.id} className={`k-${b.kind}`} style={{ ['--i' as string]: i }}><span><b>{BID_KIND[b.kind]}</b>{b.amount != null && <> · {rupiah(b.amount)}</>}{b.duration_days && <> · {b.duration_days} hari</>}</span>{b.note && <p>{b.note}</p>}<time>{ago(b.created_at)}</time></li>
         ))}</ol>
       )}
-      {!open ? <div className="st-alert st-alert--info">Penawaran untuk misi ini sudah ditutup.</div> : done ? <p className="st-muted st-small">Tawaran sudah tidak aktif.</p> : (
+      {!open ? <div className="st-alert st-alert--info">Penawaran untuk misi ini sudah ditutup.</div> : declined ? <p className="st-muted st-small">Commander tidak melanjutkan tawaran Anda.</p> : (
         <>
-          {counter && (
-            <div className="st-alert st-alert--warn st-alert--row"><span>Commander mengajukan <b>{rupiah(counter.amount)}</b>.</span><Btn kind="primary" size="sm" onClick={() => send('accept_counter')} busy={busy === 'accept_counter'}>Terima counter</Btn></div>
-          )}
-          <div className="st-form">
-            <Text label={counter ? 'Atau ajukan fee baru (IDR)' : 'Fee yang diajukan (IDR)'} type="number" min={0} value={amount} onChange={setAmount} />
-            <Text label="Estimasi durasi (hari)" type="number" min={1} value={days} onChange={setDays} />
-            <Area label="Catatan negosiasi" value={note} onChange={setNote} rows={3} placeholder="Pendekatan, asumsi, pertanyaan lingkup…" />
-            <div className="st-form__act">
-              {bids.some((b) => b.kind === 'bid') && <Btn kind="quiet" onClick={() => send('withdraw')} busy={busy === 'withdraw'}>Tarik tawaran</Btn>}
-              <Btn kind="primary" onClick={() => send('bid')} busy={busy === 'bid'} disabled={!m.negotiation_allowed && bids.some((b) => b.kind === 'bid')}>Kirim tawaran</Btn>
+          {price != null && (
+            <div className="st-offer">
+              <span className="st-eyebrow">{counter ? 'Counteroffer Commander' : 'Penawaran fee dari Commander'}</span>
+              <b className="st-big-inline">{rupiah(price)}</b>
+              <small className="st-muted">{SCHEDULE[m.offer_schedule]}</small>
+              <details className="st-details">
+                <summary>Ketentuan misi</summary>
+                <pre className="st-terms">{m.offer_terms?.trim() || missionTerms(m.ref, m.revisions_included)}</pre>
+              </details>
+              <Check label={`Saya setuju mengerjakan misi ini dengan fee ${rupiah(price)} dan menerima ketentuannya, termasuk kerahasiaan.`} hint="Persetujuan tercatat dengan waktu & identitas akun. Bukan tanda tangan elektronik tersertifikasi." checked={agree} onChange={setAgree} />
+              <Btn kind="primary" onClick={deal} busy={busy === 'deal'} disabled={!agree}><I.check size={16} />Deal {rupiah(price)}</Btn>
             </div>
-          </div>
+          )}
+          {canBid ? (
+            <div className="st-form">
+              {price != null && <p className="st-small st-muted">Atau ajukan fee yang lebih tinggi. Commander akan menanggapi (counteroffer, tunjuk, atau tidak lanjut).</p>}
+              <Text label={price != null ? `Fee yang Anda ajukan (IDR, di atas ${rupiah(price)})` : 'Fee yang diajukan (IDR)'} type="number" min={price != null ? price + 1 : 0} value={amount} onChange={setAmount} />
+              <Text label="Estimasi durasi (hari)" type="number" min={1} value={days} onChange={setDays} />
+              <Area label="Catatan negosiasi" value={note} onChange={setNote} rows={3} placeholder="Alasan fee, pendekatan, asumsi, pertanyaan lingkup…" />
+              <div className="st-form__act">
+                {bids.some((b) => b.kind === 'bid') && last?.kind !== 'withdraw' && <Btn kind="quiet" onClick={() => send('withdraw')} busy={busy === 'withdraw'}>Tarik tawaran</Btn>}
+                <Btn kind={price != null ? 'ghost' : 'primary'} onClick={() => send('bid')} busy={busy === 'bid'}>{price != null ? 'Ajukan fee lebih tinggi' : 'Kirim tawaran'}</Btn>
+              </div>
+            </div>
+          ) : <p className="st-small st-muted">Fee misi ini tetap. Negosiasi tidak dibuka.</p>}
         </>
       )}
     </Card>

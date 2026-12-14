@@ -27,6 +27,8 @@ export interface Lead { id: string; ref: string; source: string; source_ref: str
 export interface Mission {
   id: string; ref: string; title: string; category: string; brief: string; deliverables: string; acceptance: string; skill_tags: string[];
   due_at: string | null; offer_close_at: string | null; fee_type: string; negotiation_allowed: boolean; revisions_included: number | null;
+  /** Fee penawaran awal Commander — terlihat Ranger yang ditargetkan. null = Ranger mengajukan angka pertama. */
+  offer_fee: number | null; offer_schedule: string; offer_terms: string | null;
   status: string; status_reason: string | null; created_at: string; updated_at: string;
 }
 export interface MissionPrivate { mission_id: string; lead_id: string | null; client_quote: number | null; cost_ceiling: number | null; internal_notes: string | null }

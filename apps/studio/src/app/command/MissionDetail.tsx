@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAction, useLoad } from '../../lib/hooks';
-import { BID_KIND, CATEGORY, DELIV_STATUS, FEE_TYPE, MISSION_STATUS, PAY_STATUS, SCHEDULE, ago, fmtDate, fromLocalInput, rupiah, toLocalInput } from '../../lib/labels';
+import { BID_KIND, CATEGORY, DELIV_STATUS, FEE_TYPE, MISSION_STATUS, PAY_STATUS, SCHEDULE, ago, fmtDate, fromLocalInput, missionTerms, rupiah, toLocalInput } from '../../lib/labels';
 import { sb, must, rpc, type Assignment, type Bid, type Deliverable, type Mission, type MissionPrivate, type Payable } from '../../lib/sb';
 import { Area, Badge, Btn, Card, Check, Dialog, Empty, I, KV, Loaded, MissionRail, PageHead, Select, StatusBadge, TagInput, Text, Toggle, useToast } from '../../ui/kit';
 import Thread from '../Thread';
@@ -59,6 +59,7 @@ export default function MissionDetail() {
                 </div>
                 <div className="st-stack">
                   <Commercial p={d.p} m={d.m} asg={d.asg} onSaved={s.reload} />
+                  <OpeningOffer m={d.m} ceiling={d.p?.cost_ceiling ?? null} onSaved={s.reload} />
                   <Offer d={d} onDone={s.reload} toast={toast} />
                   {d.asg.length > 0 && (
                     <Card title="Assignment & perjanjian">
@@ -143,6 +144,45 @@ function Commercial({ p, m, asg, onSaved }: { p: MissionPrivate | null; m: Missi
   );
 }
 
+/** Penawaran fee awal Commander: terlihat Ranger yang ditargetkan; Ranger bisa deal langsung atau mengajukan fee lebih tinggi. */
+function OpeningOffer({ m, ceiling, onSaved }: { m: Mission; ceiling: number | null; onSaved: () => void }) {
+  const toast = useToast();
+  const [fee, setFee] = useState(m.offer_fee?.toString() ?? '');
+  const [sched, setSched] = useState(m.offer_schedule);
+  const [terms, setTerms] = useState(m.offer_terms ?? '');
+  useEffect(() => { setFee(m.offer_fee?.toString() ?? ''); setSched(m.offer_schedule); setTerms(m.offer_terms ?? ''); }, [m]);
+  const { busy, run } = useAction();
+  const locked = !EDITABLE.includes(m.status);
+  const n = fee ? Number(fee) : null;
+  const over = n != null && ceiling != null && n > ceiling;
+  const save = (clear = false) => run(clear ? 'c' : 's', async () => {
+    if (!clear && !(n && n > 0)) throw new Error('Isi fee penawaran (lebih dari 0).');
+    await must(sb.from('st_missions').update(clear ? { offer_fee: null } : { offer_fee: n, offer_schedule: sched, offer_terms: terms.trim() || null }).eq('id', m.id));
+  }, () => { toast(clear ? 'Penawaran fee dihapus. Ranger kembali mengajukan angka pertama.' : m.status === 'draft' ? 'Penawaran fee disimpan. Terlihat Ranger setelah penawaran dipublish.' : 'Penawaran fee disimpan & Ranger yang ditargetkan diberi tahu.'); onSaved(); }, (e) => toast(e, 'err'));
+  return (
+    <Card title="Penawaran fee ke Ranger" desc="Opsional. Fee ini TERLIHAT oleh Ranger yang ditargetkan. Ranger bisa langsung deal, atau mengajukan fee yang lebih tinggi.">
+      {locked ? (
+        <KV rows={[['Fee penawaran', rupiah(m.offer_fee)], ['Jadwal pembayaran', SCHEDULE[m.offer_schedule]]]} />
+      ) : (
+        <div className="st-form">
+          <Text label="Fee penawaran (IDR)" type="number" min={0} value={fee} onChange={setFee} hint={m.offer_fee == null ? 'Kosongkan bila ingin Ranger mengajukan angka pertama (alur lama).' : undefined} />
+          {over && <div className="st-alert st-alert--warn" role="alert">Di atas plafon biaya internal ({rupiah(ceiling)}).</div>}
+          <Select label="Jadwal pembayaran" value={sched} onChange={setSched} options={Object.entries(SCHEDULE)} />
+          <details className="st-details">
+            <summary>Ringkasan perjanjian (opsional)</summary>
+            <Area label="Ketentuan bila Ranger deal" value={terms} onChange={setTerms} rows={7} placeholder={missionTerms(m.ref, m.revisions_included)} hint="Kosong = template standar (placeholder). Ranger menyetujui ketentuan ini saat deal." />
+          </details>
+          <p className="st-hint">{m.negotiation_allowed ? 'Negosiasi diizinkan: Ranger boleh mengajukan fee lebih tinggi.' : 'Negosiasi tidak diizinkan: Ranger hanya bisa deal di fee ini.'}</p>
+          <div className="st-form__act">
+            {m.offer_fee != null && <Btn kind="quiet" onClick={() => save(true)} busy={busy === 'c'}>Hapus penawaran</Btn>}
+            <Btn kind="primary" onClick={() => save()} busy={busy === 's'}>Simpan penawaran fee</Btn>
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 function Offer({ d, onDone, toast }: { d: { m: Mission; targets: { ranger_id: string }[]; rangers: Ranger[] }; onDone: () => void; toast: ReturnType<typeof useToast> }) {
   const targeted = new Set(d.targets.map((t) => t.ranger_id));
   const [pick, setPick] = useState<string[]>([]);
@@ -187,6 +227,7 @@ function Bids({ d, name, onDone }: { d: { m: Mission; bids: Bid[]; asg: Assignme
   const open = ['offered', 'bidding', 'negotiation', 'assigned_pending_agreement'].includes(d.m.status);
   return (
     <Card title="Tawaran & negosiasi" desc="Riwayat immutable. Tawaran satu Ranger tidak terlihat Ranger lain.">
+      {d.m.offer_fee != null && <p className="st-small">Penawaran fee Commander: <b>{rupiah(d.m.offer_fee)}</b> · Ranger bisa deal langsung atau mengajukan fee lebih tinggi.</p>}
       {!by.length ? <Empty title="Belum ada tawaran" icon={I.inbox}>Tawaran muncul realtime setelah penawaran dipublish.</Empty> : (
         <div className="st-bids">
           {by.map(([rid, list]) => {
@@ -226,7 +267,7 @@ function BidAction({ m, act, name, onClose, onDone }: { m: Mission; act: { kind:
   const [amount, setAmount] = useState(act.amount?.toString() ?? '');
   const [note, setNote] = useState('');
   const [sched, setSched] = useState('on_acceptance');
-  const [terms, setTerms] = useState(`Lingkup: sesuai brief ${m.ref} versi saat ini.\nDeliverable & kriteria penerimaan: sesuai brief.\nRevisi: ${m.revisions_included ?? '[jumlah]'} kali dalam lingkup.\nKerahasiaan: brief, aset, dan informasi proyek tidak dibagikan ke pihak lain.\nHak kekayaan intelektual: beralih setelah pembayaran lunas.\nPembayaran: sesuai jadwal di atas setelah deliverable diterima.`);
+  const [terms, setTerms] = useState(m.offer_terms?.trim() || missionTerms(m.ref, m.revisions_included));
   const { busy, run } = useAction();
   const go = () => run('go', async () => {
     if (act.kind === 'appoint') {

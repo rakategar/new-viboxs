@@ -59,8 +59,15 @@ export const MISSION_STEP_LABEL: Record<string, string> = {
   submitted: 'Submit', accepted: 'QC', payable_pending_approval: 'Payable', payable_approved: 'Approved', paid: 'Paid',
 };
 export const FEE_TYPE: Record<string, string> = { fixed: 'Fee tetap', milestone: 'Per milestone', negotiable: 'Bisa dinegosiasi' };
+/** Template ringkasan perjanjian misi (draf; ketentuan hukum final menunggu review). Sama dengan default di st_ranger_deal. */
+export const missionTerms = (ref: string, revisions: number | null) => `Lingkup: sesuai brief ${ref} versi saat ini.
+Deliverable & kriteria penerimaan: sesuai brief.
+Revisi: ${revisions ?? 'sesuai kesepakatan'} kali dalam lingkup.
+Kerahasiaan: brief, aset, dan informasi proyek tidak dibagikan ke pihak lain.
+Hak kekayaan intelektual: beralih setelah pembayaran lunas.
+Pembayaran: sesuai jadwal di atas setelah deliverable diterima.`;
 export const SCHEDULE: Record<string, string> = { on_acceptance: 'Setelah deliverable diterima', milestone: 'Per milestone', monthly_accumulated: 'Akumulasi bulanan', custom_terms: 'Sesuai ketentuan khusus' };
-export const BID_KIND: Record<string, string> = { bid: 'Tawaran', counter: 'Counteroffer Commander', accept_counter: 'Ranger menerima counter', decline: 'Tidak dilanjutkan', withdraw: 'Ditarik Ranger' };
+export const BID_KIND: Record<string, string> = { bid: 'Tawaran', counter: 'Counteroffer Commander', accept_counter: 'Ranger deal di counter', accept_offer: 'Ranger deal di fee Commander', decline: 'Tidak dilanjutkan', withdraw: 'Ditarik Ranger' };
 export const DELIV_STATUS: Record<string, [string, Tone]> = { submitted: ['Menunggu review', 'violet'], revision_requested: ['Revisi diminta', 'warn'], accepted: ['Diterima', 'ok'], rejected: ['Ditolak', 'danger'] };
 export const PAY_STATUS: Record<string, [string, Tone]> = {
   pending_approval: ['Menunggu approval', 'warn'], approved: ['Disetujui · belum transfer', 'gold'], rejected: ['Ditolak', 'danger'], partially_paid: ['Dibayar sebagian', 'violet'], paid: ['Lunas', 'ok'],

@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../lib/auth';
 import { useLoad } from '../../lib/hooks';
-import { CATEGORY, MISSION_STATUS, fmtDate } from '../../lib/labels';
+import { CATEGORY, MISSION_STATUS, fmtDate, rupiah } from '../../lib/labels';
 import { sb, must, type Mission } from '../../lib/sb';
 import { Badge, Empty, I, Loaded, MissionRail, PageHead, StatusBadge } from '../../ui/kit';
 
@@ -32,7 +32,7 @@ export default function RangerList({ mode }: { mode: 'offers' | 'my' }) {
               return (
                 <Link key={m.id} to={`/missions/${m.id}`} className={`st-mission ${closed ? 'is-dim' : ''}`} style={{ ['--i' as string]: i }}>
                   <div className="row-between"><span className="st-mono">{m.ref} · {CATEGORY[m.category]}</span>
-                    {mode === 'offers' ? (closed ? <Badge tone="muted">Ditutup</Badge> : m.last === 'bid' ? <Badge tone="violet" dot>Tawaran terkirim</Badge> : m.last === 'counter' ? <Badge tone="warn" dot>Ada counteroffer</Badge> : <Badge tone="accent" dot>Terbuka</Badge>)
+                    {mode === 'offers' ? (closed ? <Badge tone="muted">Ditutup</Badge> : m.last === 'bid' ? <Badge tone="violet" dot>Tawaran terkirim</Badge> : m.last === 'counter' ? <Badge tone="warn" dot>Ada counteroffer</Badge> : m.offer_fee != null ? <Badge tone="accent" dot>Ditawarkan {rupiah(m.offer_fee)}</Badge> : <Badge tone="accent" dot>Terbuka</Badge>)
                       : m.agreement === 'pending' ? <Badge tone="warn" dot>Perjanjian menunggu</Badge> : <StatusBadge map={MISSION_STATUS} value={m.status} />}
                   </div>
                   <b className="st-mission__t">{m.title}</b>

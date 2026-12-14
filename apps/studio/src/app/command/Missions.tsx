@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAction, useLoad } from '../../lib/hooks';
-import { CATEGORY, MISSION_STATUS, ago, fmtDate } from '../../lib/labels';
+import { CATEGORY, MISSION_STATUS, ago, fmtDate, rupiah } from '../../lib/labels';
 import { sb, must, type Mission } from '../../lib/sb';
 import { Btn, Dialog, Empty, I, Loaded, MissionRail, PageHead, Select, StatusBadge, Tabs, Text, useToast } from '../../ui/kit';
 
@@ -45,6 +45,7 @@ export default function Missions() {
                 <MissionRail status={m.status} />
                 <div className="st-mission__meta">
                   {m.due_at && <span><I.clock size={14} />Tenggat {fmtDate(m.due_at, false)}</span>}
+                  {m.offer_fee != null && <span>Ditawarkan {rupiah(m.offer_fee)}</span>}
                   {m.bids > 0 && <span className="is-hot"><I.inbox size={14} />{m.bids} tawaran</span>}
                   {m.qc && <span className="is-hot"><I.check size={14} />Deliverable menunggu QC</span>}
                   <span className="st-muted">diperbarui {ago(m.updated_at)}</span>

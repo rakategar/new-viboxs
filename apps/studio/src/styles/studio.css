@@ -718,3 +718,8 @@ article.st-lead { cursor: default; }
 .cvp--cta, .cvp--proof, .cvp--empty { gap: 12px; }
 .cvp--cta p, .cvp--empty p, .cvp--proof p { margin: 0; color: var(--v-muted); }
 @media (max-width: 560px) { .cvp { padding: 20px 16px; } }
+
+/* Penawaran fee Commander di sisi Ranger (deal langsung) */
+.st-offer { display: grid; gap: 8px; justify-items: start; padding: 14px; margin-bottom: 14px; border: 1px solid var(--v-line-strong); border-radius: 10px; background: var(--v-surface-2); }
+.st-offer .st-big-inline { font-size: 24px; letter-spacing: -.01em; }
+.st-offer .st-details { justify-self: stretch; }
